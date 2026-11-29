@@ -256,7 +256,7 @@ function tint(k,col){const key=k+(col||'');if(TC[key])return TC[key];const im=IM
   for(let i=0;i<a.length;i+=4){if(a[i]==255&&a[i+1]==0&&a[i+2]==255){a[i]=r;a[i+1]=g;a[i+2]=b}else if(a[i]==176&&a[i+1]==0&&a[i+2]==176){a[i]=r*.62;a[i+1]=g*.62;a[i+2]=b*.62}}
   x.putImageData(d,0,0)}return TC[key]=c}
 // desenha o quadro f do sprite k com o pé em (x,y) (centro embaixo); fl = espelhar
-function spr2(ctx,k,f,x,y,col,fl,sc=1){const src=col?tint(k,col):IM[k];if(!src||!src.width)return;const[w,h]=gsz(k),n=gfr(k);f=((f%n)+n)%n;
+function spr2(ctx,k,f,x,y,col,fl,sc=1){const src=col?tint(k,col):IM[k];if(!src||!src.width)return;const[w,h]=gsz(k),n=gfr(k);f=(((Math.floor(f)%n)+n)%n);
  if(fl){ctx.save();ctx.translate(Math.round(x),0);ctx.scale(-1,1);ctx.drawImage(src,f*w,0,w,h,-w*sc/2,Math.round(y-h*sc),w*sc,h*sc);ctx.restore()}
  else ctx.drawImage(src,f*w,0,w,h,Math.round(x-w*sc/2),Math.round(y-h*sc),w*sc,h*sc)}
 function tintURL(k,col){const key=k+col;return TU[key]||(TU[key]=(tint(k,col)||{toDataURL:()=>''}).toDataURL())}
@@ -813,7 +813,7 @@ function drawRoads(){roadC=roadC||mk();const x=roadC.getContext('2d'),W=G.W;x.cl
 function draw(){const dpr=devicePixelRatio||1,z=cam.z*dpr;CX.setTransform(1,0,0,1,0,0);CX.fillStyle='#0d2240';CX.fillRect(0,0,CV.width,CV.height);
  if(!G||!terrC||!G.K.length)return;
  if(RS.ov!=G.ov){if(NET.mode=='client')computeOwner();drawOwn();RS.ov=G.ov}
- if(RS.rv!=G.rv){initDerived();drawRoads();RS.rv=G.rv}
+ const nru=G.K.reduce((a,k)=>a+(k.tech&&k.tech.ruas?1:0),0)+'/'+G.ov;if(RS.rv!=G.rv||RS.ru!=nru){initDerived();drawRoads();RS.rv=G.rv;RS.ru=nru}
  CX.imageSmoothingEnabled=false;const shk=(WAR.shake||0)>0?(Math.random()-.5)*2*WAR.shake*z:0;CX.setTransform(z,0,0,z,-cam.x*z+shk,-cam.y*z+shk*.6);
  const vx0=Math.floor(cam.x/TS)-1,vy0=Math.floor(cam.y/TS)-1,vx1=vx0+Math.ceil(innerWidth/cam.z/TS)+2,vy1=vy0+Math.ceil(innerHeight/cam.z/TS)+2;
  if(cam.z>=1&&terrB){CX.drawImage(terrB,0,0);drawAnim(vx0,vy0,vx1,vy1)}else CX.drawImage(terrC,0,0);CX.drawImage(roadC,0,0);CX.drawImage(ownC,0,0);
@@ -1083,9 +1083,9 @@ function drawAnim(vx0,vy0,vx1,vy1){const W=G.W,H=G.H;vx0=Math.max(0,vx0);vy0=Mat
   for(let y=vy0;y<=vy1;y++)for(let X=vx0;X<=vx1;X++){const i=y*W+X,px=(X-vx0)*TS,py=(y-vy0)*TS;animTile(x,i,fr,px,py);if(WL.tr[i])treeTile(x,i,ft,px,py)}
   AC.w=cw;AC.h=ch;AC.x=vx0;AC.y=vy0}
  CX.drawImage(AC.c,0,0,AC.w,AC.h,AC.x*TS,AC.y*TS,AC.w,AC.h)}
-// pontes nas estradas que cruzam rios
+// pontes nas estradas que cruzam rios: madeira (tecnologia Pontes) e pedra quando o dono do território tem Ruas
 function drawBridges(x){const W=G.W;for(const i of G.roads){if(MAP.t[i]!=T.RV)continue;const tx=i%W,ty=i/W|0,h=(tx>0&&ROAD[i-1])||(tx<W-1&&ROAD[i+1]),v=(ty>0&&ROAD[i-W])||(ty<G.H-1&&ROAD[i+W]);
- const k=`pontes/ponte_pedra_${h&&!v?'h':!h&&v?'v':(WL.rv[i]&&/_h_|curva/.test(WL.rv[i].k)?'v':'h')}_16x16`;const im=IM[k];if(im&&im.width)x.drawImage(im,tx*TS,ty*TS)}}
+ const o=OWN?OWN[i]:-1,pd=o>=0&&G.K[o]&&G.K[o].tech.ruas,k=`pontes/ponte_${pd?'pedra':'madeira'}_${h&&!v?'h':!h&&v?'v':(WL.rv[i]&&/_h_|curva/.test(WL.rv[i].k)?'v':'h')}_16x16`;const im=IM[k];if(im&&im.width)x.drawImage(im,tx*TS,ty*TS)}}
 // ---- bichos e vida passageira ----
 const CRT=[];let crtT=0;
 const CRK={brilho:['vida_agua/brilho_8x8_4f',1,0],onda:['vida_agua/ondinha_8x4_4f',1.4,0],peixe:['vida_agua/peixe_pulando_8x8_6f',.9,0],baleia:['vida_agua/baleia_32x16_8f',2.8,0],
