@@ -1104,7 +1104,7 @@ function prepWorld(){const{W,H,t,f,rd}=MAP,N=W*H,at=(x,y)=>x<0||y<0||x>=W||y>=H?
   if(f[i]==1)WL.tr[i]=q==T.PA?'decoracao/arvore_pantano_16x16':q==T.CL||q==T.FL&&(h>>>7)%5<2?'vida_terra/pinheiro_vento_16x16_4f':`vida_terra/arvore_vento_16x16_4f_${1+(h>>>3)%2}`}prepFauna()}
 // desenha o quadro fr das partes animadas de um quadrado (água, espuma, rio, enfeites de água)
 function rotDraw(x,im,fr,X,Y,r){x.save();x.translate(X+8,Y+8);x.rotate(r*Math.PI/2);x.drawImage(im,fr*16,0,16,16,-8,-8,16,16);x.restore()}
-function animTile(x,i,fr,X,Y){const ph=hsh(i)>>>9;let d=WL.dc[i];if(!Q.lvl&&seaT(i))fr=0;// qualidade baixa: mar e costa parados
+function animTile(x,i,fr,X,Y){const ph=hsh(i)>>>9;let d=WL.dc[i];if(!Q.lvl)fr=0;// qualidade baixa: toda a água parada (mar, costa, rios, lagos, pântano)
  if(d)for(const k of d){const im=IM[k];if(!im||!im.width)continue;const[w,h]=gsz(k),n=gfr(k),f=n>1?(k[0]=='a'?fr:fr+ph)%n:0;
   if(w==8)x.drawImage(im,f*w,0,w,h,X+(ph%2?9:1),Y,w,h);else x.drawImage(im,f*w,0,w,h,X,Y,w,h)}
  const fo=WL.fo[i];if(fo)for(const k of fo){const im=IM[k];if(im&&im.width)x.drawImage(im,fr*16,0,16,16,X,Y,16,16)}
@@ -1129,7 +1129,7 @@ const CK={m:new Map(),n:8,max:160,ver:0};
 function ckClear(hard){if(hard)CK.m.clear();else CK.ver++}// leve: blocos velhos continuam na tela até serem refeitos aos poucos
 function ckDirty(x0,y0,x1,y1){const N=CK.n;for(let cy=Math.floor(y0/N);cy<=Math.floor(y1/N);cy++)for(let cx=Math.floor(x0/N);cx<=Math.floor(x1/N);cx++){const e=CK.m.get(cy*1000+cx);if(e)e.d=(e.d||0)+1}}
 // o bloco tem algo animado (água, espuma, rio)? senão basta 1 quadro
-function ckAnim(cx,cy){const N=CK.n,W=G.W;for(let y=cy*N;y<Math.min(G.H,cy*N+N);y++)for(let x=cx*N;x<Math.min(W,cx*N+N);x++){const i=y*W+x;if((WL.dc[i]||WL.fo[i]||WL.rv[i])&&(Q.lvl||!seaT(i)))return 1}return 0}
+function ckAnim(cx,cy){const N=CK.n,W=G.W;for(let y=cy*N;y<Math.min(G.H,cy*N+N);y++)for(let x=cx*N;x<Math.min(W,cx*N+N);x++){const i=y*W+x;if(Q.lvl&&(WL.dc[i]||WL.fo[i]||WL.rv[i]))return 1}return 0}
 // um bloco pronto = chão + água + árvores/pedras + estradas + cor do território + construções e muralhas (tudo que não se mexe)
 function ckBuild(cx,cy,fr){const N=CK.n,S=N*TS,W=G.W,H=G.H,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');
  const w=Math.min(N,W-cx*N)*TS,h=Math.min(N,H-cy*N)*TS;x.drawImage(terrB,cx*S,cy*S,w,h,0,0,w,h);
@@ -1147,7 +1147,14 @@ function drawAnim(vx0,vy0,vx1,vy1){const N=CK.n,S=N*TS,now=performance.now(),fr=
   if(e.fv[f]!==v&&performance.now()-t0<3){e.f[f]=ckBuild(cx,cy,f);e.fv[f]=v}// no máximo ~3 ms montando blocos por quadro
   const im=e.f[f]||e.f.find(Boolean);if(im)CX.drawImage(im,cx*S,cy*S);
   else{const w=Math.min(S,G.W*TS-cx*S),h=Math.min(S,G.H*TS-cy*S);for(const L of[terrC,roadC,ownC])if(L)CX.drawImage(L,cx*S,cy*S,w,h,cx*S,cy*S,w,h)}}// ainda não montado: mostra o mapa simples
- const mx=Math.max(CK.max,((c1-c0+1)*(r1-r0+1)*1.5)|0);if(CK.m.size>mx){const a=[...CK.m.entries()].sort((p,q)=>p[1].u-q[1].u);for(let j=0;j<a.length-mx;j++)CK.m.delete(a[j][0])}}
+ CK.vc=[(c0+c1)/2,(r0+r1)/2];
+ // memória: blocos prontos ficam guardados mesmo fora da tela; só descarta (os mais antigos) se passar de ~500 imagens (~32 MB)
+ let tot=0;for(const e of CK.m.values())tot+=e.f.filter(Boolean).length;if(tot>500){const a=[...CK.m.entries()].sort((p,q)=>p[1].u-q[1].u);for(const[k,e]of a){if(tot<=400)break;tot-=e.f.filter(Boolean).length;CK.m.delete(k)}}}
+// adianta blocos que ainda não estão prontos (do mais perto da tela para o mais longe), no tempo que sobra entre quadros
+function ckPrefetch(ms){if(!terrB||!G||G.phase!='play'||!CK.vc)return;const N=CK.n,nc=Math.ceil(G.W/N),nr=Math.ceil(G.H/N),t0=performance.now(),v0=CK.ver;
+ if(!CK.pq||CK.pqv!==v0+'|'+(CK.vc[0]|0)+'|'+(CK.vc[1]|0)){CK.pqv=v0+'|'+(CK.vc[0]|0)+'|'+(CK.vc[1]|0);const L=[];for(let cy=0;cy<nr;cy++)for(let cx=0;cx<nc;cx++)L.push([Math.hypot(cx-CK.vc[0],cy-CK.vc[1]),cx,cy]);CK.pq=L.sort((a,b)=>a[0]-b[0]);CK.pi=0}
+ while(CK.pi<CK.pq.length&&performance.now()-t0<ms){const[,cx,cy]=CK.pq[CK.pi],key=cy*1000+cx;let e=CK.m.get(key);if(!e){e={f:[],fv:[],d:0,u:0};CK.m.set(key,e)}
+  if(e.an===undefined)e.an=ckAnim(cx,cy);const v=CK.ver+':'+e.d;if(e.fv[0]!==v){e.f[0]=ckBuild(cx,cy,0);e.fv[0]=v}else CK.pi++}}
 // pontes nas estradas que cruzam rios: madeira (tecnologia Pontes) e pedra quando o dono do território tem Ruas
 function drawBridges(x){const W=G.W;for(const i of G.roads){if(MAP.t[i]!=T.RV)continue;const tx=i%W,ty=i/W|0,h=(tx>0&&ROAD[i-1])||(tx<W-1&&ROAD[i+1]),v=(ty>0&&ROAD[i-W])||(ty<G.H-1&&ROAD[i+W]);
  const o=OWN?OWN[i]:-1,pd=o>=0&&G.K[o]&&G.K[o].tech.ruas,k=`pontes/ponte_${pd?'pedra':'madeira'}_${h&&!v?'h':!h&&v?'v':(WL.rv[i]&&/_h_|curva/.test(WL.rv[i].k)?'v':'h')}_16x16`;const im=IM[k];if(im&&im.width)x.drawImage(im,tx*TS,ty*TS)}}
@@ -1191,9 +1198,9 @@ function drawClouds(){const im=IM['vida_terra/sombra_nuvem_64x32'];if(!im||!im.w
  for(let j=0;j<n;j++){const h=hsh(j*7+G.seed%1000),sc=1.5+(h%3)*.5,x=((h%MW)+t*(5+h%4))%(MW+140)-120,y=(h>>>8)%MH;if(x<v0x||y<v0y||x>v1x||y>v1y)continue;CX.drawImage(im,x,y,64*sc,32*sc)}}// só as nuvens na tela
 
 // ===== qualidade gráfica (salva no aparelho) =====
-// 0 baixa: mar e costa parados, resolução 1x · 1 média: mar animado, resolução até 1,5x · 2 alta: mar animado, resolução até 2x e rajadas de vento nas árvores
+// 0 baixa: toda a água parada, resolução 1x · 1 média: mar animado, resolução até 1,5x · 2 alta: mar animado, resolução até 2x e rajadas de vento nas árvores
 const Q={lvl:(()=>{try{const v=+localStorage.getItem('langu_q');return v>=0&&v<=2?v:0}catch(e){return 0}})()};
-const QN=[['Baixa','Mar e costa parados, resolução menor. Mais leve (recomendado no celular).'],['Média','Mar e costa animados.'],['Alta','Mar animado, imagem mais nítida e rajadas de vento que balançam grupos de árvores de vez em quando.']];
+const QN=[['Baixa','Água parada (mar, rios e lagos), resolução menor. Mais leve (recomendado no celular).'],['Média','Água animada (mar, costa, rios e lagos).'],['Alta','Mar animado, imagem mais nítida e rajadas de vento que balançam grupos de árvores de vez em quando.']];
 const seaT=i=>{const q=MAP.t[i];return q==T.OC||q==T.CO};
 function setQ(v){Q.lvl=v;try{localStorage.setItem('langu_q',v)}catch(e){}if(typeof CK!='undefined'&&CK.m)ckClear(1);WIND.z=null;if(typeof resize=='function')resize();renderQ()}
 function renderQ(){const el=$('#qPick');if(!el)return;el.innerHTML=QN.map(([n],i)=>`<button class="pap${Q.lvl==i?' on':''}" data-q="${i}" style="${Q.lvl==i?'outline:2px solid #ffe27a':''}">${n}</button>`).join('');
@@ -1463,8 +1470,8 @@ function startGame(players,n,W,H){if(NET.mode!='solo')NET.speed=1;// multiplayer
  const all=[...players];while(all.length<n){all.push({name:AIN[b++],flag:free.shift(),ai:1})}
  const seed=Math.random()*1e9|0;newGame({seed,W,H,players:all});enterGame();hostLoop();return{seed,W,H}}
 function enterGame(){NET.started=1;if(NET.mode=='client')computeOwner();$('#menu').hidden=true;$('#game').hidden=false;resize();buildTerrain();
- $('#mini').style.aspectRatio=G.W+'/'+G.H;(function loop(n){// ~30 quadros/s parado; 60 enquanto a câmera se move
-  const ck=cam.x+','+cam.y+','+cam.z,mv=ck!=loop.ck;loop.ck=ck;if(mv||!loop.lt||n-loop.lt>30){if(loop.lt)PERF.ft.push(n-loop.lt);loop.lt=n;const t0=performance.now();draw();PERF.dr.push(performance.now()-t0)}requestAnimationFrame(loop)})(0);setInterval(drawMini,250);setInterval(uiRefresh,500);uiRefresh()}
+ $('#mini').style.aspectRatio=G.W+'/'+G.H;(function loop(n){// desenha todo quadro (ficou barato) e usa a folga para adiantar blocos do mapa
+  if(loop.lt)PERF.ft.push(n-loop.lt);loop.lt=n;const t0=performance.now();draw();const d=performance.now()-t0;PERF.dr.push(d);if(d<8)ckPrefetch(3);requestAnimationFrame(loop)})(0);setInterval(drawMini,250);setInterval(uiRefresh,500);uiRefresh()}
 function snap(){const lk=G.log.length+'|'+JSON.stringify(G.log[G.log.length-1]||0);const s={t:'snap',day:G.day,phase:G.phase,K:G.K,C:G.C,A:G.A,rel:G.rel,emb:G.emb,wd:G.wd,pna:G.pna,offers:G.offers,rv:G.rv,ov:G.ov,over:G.over,nid:G.nid,sp:NET.speed,pz:NET.paused};
  if(lk!=NET.lastLog||G.day%20==0){s.log=G.log;NET.lastLog=lk}// crônica só quando muda (e a cada 20 dias para quem entrou depois)
  if(G.rv!=NET.lastRv||G.day%20==0){s.roads=G.roads;NET.lastRv=G.rv}return encS(s)}
