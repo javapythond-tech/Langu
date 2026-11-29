@@ -98,7 +98,7 @@ table{width:100%;border-collapse:collapse}td{padding:3px 4px;border-bottom:1px s
   <button class="big" data-scr="Solo" data-ic="jogar_solo">Jogar solo</button>
   <button class="big" data-scr="Multi" data-ic="multiplayer">Multiplayer</button>
   <div class="sep"></div><div class="row" style="justify-content:center"><button class="pap" id="bFull" data-ic="tela_cheia">Tela cheia</button><button class="pap" data-scr="Som" id="bSnd">Configurações</button></div></div>
- <div class="box" id="scrSom" hidden><h2>Configurações</h2><small>Tudo fica salvo neste aparelho.</small><h4>Qualidade gráfica</h4><div class="row" id="qPick" style="justify-content:center"></div><small id="qDesc"></small><h4>Desempenho</h4><label style="justify-content:center"><input type="checkbox" id="cFps"> Mostrar FPS durante o jogo</label><label style="justify-content:center"><input type="checkbox" id="cAuto"> Na qualidade Alta: trava em 20 FPS se cair abaixo de 25</label><h4>Som</h4><div id="volMenu" style="display:flex;flex-direction:column;align-items:center;gap:4px;margin:8px 0"></div><button class="pap" data-scr="Main" data-ic="voltar">Voltar</button></div>
+ <div class="box" id="scrSom" hidden><h2>Configurações</h2><small>Tudo fica salvo neste aparelho.</small><h4>Qualidade gráfica</h4><div class="row" id="qPick" style="justify-content:center"></div><small id="qDesc"></small><h4>Desempenho</h4><label style="justify-content:center"><input type="checkbox" id="cFps"> Mostrar FPS durante o jogo</label><label style="justify-content:center"><input type="checkbox" id="cAuto"> Ajuste automático: trava em 20 FPS se cair abaixo de 25</label><details style="margin:4px 0"><summary><small>Experimental</small></summary><label style="justify-content:center"><input type="checkbox" id="cGl"> Usar a placa de vídeo (WebGL)</label><label style="justify-content:center"><input type="checkbox" id="cWk"> Simulação em outro núcleo</label></details><h4>Som</h4><div id="volMenu" style="display:flex;flex-direction:column;align-items:center;gap:4px;margin:8px 0"></div><button class="pap" data-scr="Main" data-ic="voltar">Voltar</button></div>
  <div class="box" id="scrSolo" hidden><h2>Jogo solo</h2><small>Você contra bots simples — ótimo para testar. Os bots usam as bandeiras restantes.</small>
   <label>Reinos (você + bots) <select id="mN"><option value="1">1 (sem bots)</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
   <label>Mapa <select id="mSize"><option value="72x48">Pequeno</option><option value="96x64" selected>Médio</option><option value="128x84">Grande</option></select></label>
@@ -891,7 +891,7 @@ const DPR=()=>Math.min([1,1.5,2][Q.lvl],devicePixelRatio||1);// pela qualidade e
 function resize(){const d=DPR();CV.width=innerWidth*d;CV.height=innerHeight*d}
 function zoomAt(sx,sy,nz){nz=clamp(nz,.25,5);const wx=cam.x+sx/cam.z,wy=cam.y+sy/cam.z;cam.z=nz;cam.x=wx-sx/nz;cam.y=wy-sy/nz}
 function centerOn(x,y){cam.x=x*TS+8-innerWidth/2/cam.z;cam.y=y*TS+8-innerHeight/2/cam.z}
-function initInput(){CV=$('#cv');let g=false;try{g=GLX.init()}catch(e){console.warn(e)}CX=g?GLX:CV.getContext('2d');resize();// placa de vídeo quando possíveladdEventListener('resize',resize);
+function initInput(){CV=$('#cv');let g=false;if(EXP.gl)try{g=GLX.init()}catch(e){console.warn(e)}CX=g?GLX:CV.getContext('2d');resize();/* placa de vídeo só se ligada nas configurações */addEventListener('resize',resize);
  const P=new Map();let pinch=null,moved=0;
  CV.addEventListener('pointerdown',e=>{CV.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});if(P.size==1)moved=0;
   if(P.size==2){const[a,b]=[...P.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:cam.z};moved=99}});
@@ -1212,7 +1212,7 @@ function drawClouds(){const im=IM['vida_terra/sombra_nuvem_64x32'];if(!im||!im.w
 // ===== qualidade gráfica (salva no aparelho) =====
 // 0 baixa: toda a água parada, resolução 1x · 1 média: mar animado, resolução até 1,5x · 2 alta: mar animado, resolução até 2x e rajadas de vento nas árvores
 const Q={lvl:(()=>{try{const v=+localStorage.getItem('langu_q');return v>=0&&v<=2?v:0}catch(e){return 0}})()};
-const QN=[['Baixa','20 FPS fixos, água parada, resolução menor. Mais leve (recomendado no celular).'],['Média','30 FPS fixos, água animada (mar, costa, rios e lagos).'],['Alta','FPS livre (até 60), imagem mais nítida e rajadas de vento que balançam grupos de árvores.']];
+const QN=[['Baixa','Água parada (mar, rios e lagos), resolução menor. Mais leve (recomendado no celular).'],['Média','Água animada (mar, costa, rios e lagos).'],['Alta','Mar animado, imagem mais nítida e rajadas de vento que balançam grupos de árvores de vez em quando.']];
 const seaT=i=>{const q=MAP.t[i];return q==T.OC||q==T.CO};
 function setQ(v){Q.lvl=v;try{localStorage.setItem('langu_q',v)}catch(e){}if(typeof CK!='undefined'&&CK.m)ckClear(1);WIND.z=null;if(typeof resize=='function')resize();renderQ()}
 function renderQ(){const el=$('#qPick');if(!el)return;el.innerHTML=QN.map(([n],i)=>`<button class="pap${Q.lvl==i?' on':''}" data-q="${i}" style="${Q.lvl==i?'outline:2px solid #ffe27a':''}">${n}</button>`).join('');
@@ -1536,7 +1536,7 @@ const PREF={f30:(()=>{try{return localStorage.getItem('langu_f30')=='1'}catch(e)
 PREF.auto=(()=>{try{return localStorage.getItem('langu_auto')!='0'}catch(e){return true}})();
 // ajuste automático: se ficar 3 s seguidos abaixo de 25 FPS, trava em 20 (ritmo constante); a cada 60 s tenta voltar
 const AUTO={cap:0,low:0,t:0,warned:0};
-function autoFps(fps){if(!PREF.auto||Q.lvl<2||LOAD.on||!NET.started||document.hidden){AUTO.low=0;if(!PREF.auto)AUTO.cap=0;return}const now=performance.now();
+function autoFps(fps){if(!PREF.auto||LOAD.on||!NET.started||document.hidden){AUTO.low=0;if(!PREF.auto)AUTO.cap=0;return}const now=performance.now();
  if(AUTO.cap){if(now-AUTO.t>60000){AUTO.cap=0;AUTO.low=0}return}
  if(fps>0&&fps<25){if(++AUTO.low>=3){AUTO.cap=1;AUTO.t=now;if(!AUTO.warned){AUTO.warned=1;toast('🎞 FPS travado em 20 para ficar estável (Configurações › Desempenho)')}}}else AUTO.low=0}
 // carregamento ao começar a partida (e ao entrar numa partida já em andamento): monta os blocos do mapa com a tela coberta
@@ -1551,10 +1551,10 @@ function loadStep(){if(!G||!terrB)return 0;if(G.phase!=LOAD.ph){if(G.phase=='pla
 function fpsTick(){const el=$('#fps');if(!el)return;let on=0;try{on=localStorage.getItem('langu_fps')=='1'}catch(e){}el.hidden=!on||!NET.started;
  {const f0=PERF.ft;if(f0.length)autoFps(1000/(f0.reduce((x,y)=>x+y,0)/f0.length))}
  if(!el.hidden){const f=PERF.ft,d=PERF.dr,sum=a=>a.reduce((x,y)=>x+y,0),fps=f.length?1000/(sum(f)/f.length):0,n=PERF.n||1;
-  el.textContent=`FPS ${fps.toFixed(0)}  (pior quadro ${Math.round(Math.max(0,...f))} ms)\ndesenho ${(sum(d)/(d.length||1)).toFixed(1)} ms  máx ${Math.max(0,...d).toFixed(0)}\nsimulação ${PERF.n?(PERF.tk/n).toFixed(1):'-'} ms/dia  máx ${PERF.tkMax.toFixed(0)}\n  bots ${PERF.n?(PERF.ai/n).toFixed(1):'-'} ms/dia\nqualidade ${QN[Q.lvl][0]} · ${['limite 20','limite 30',AUTO.cap?'limite 20 (auto)':'sem limite'][Q.lvl]} · ${CX===GLX?'placa de vídeo':'desenho 2D'}`}
+  el.textContent=`FPS ${fps.toFixed(0)}  (pior quadro ${Math.round(Math.max(0,...f))} ms)\ndesenho ${(sum(d)/(d.length||1)).toFixed(1)} ms  máx ${Math.max(0,...d).toFixed(0)}\nsimulação ${PERF.n?(PERF.tk/n).toFixed(1):'-'} ms/dia  máx ${PERF.tkMax.toFixed(0)}\n  bots ${PERF.n?(PERF.ai/n).toFixed(1):'-'} ms/dia\nqualidade ${QN[Q.lvl][0]} · ${AUTO.cap?'limite 20 (auto)':'sem limite'} · ${CX===GLX?'placa de vídeo':'desenho 2D'}`}
  PERF.ft=[];PERF.dr=[];PERF.tk=0;PERF.tkMax=0;PERF.ai=0;PERF.n=0}
 setInterval(fpsTick,1000);
-function screen(s){for(const id of['Main','Solo','Multi','Som'])$('#scr'+id).hidden=id!=s;mmsg('');if(s=='Som'){renderVol();renderQ();const ca=$('#cAuto');ca.checked=PREF.auto;ca.onchange=()=>{PREF.auto=ca.checked;AUTO.cap=0;AUTO.low=0;try{localStorage.setItem('langu_auto',ca.checked?'1':'0')}catch(e){}};const cb=$('#cFps');try{cb.checked=localStorage.getItem('langu_fps')=='1'}catch(e){}cb.onchange=()=>{try{localStorage.setItem('langu_fps',cb.checked?'1':'0')}catch(e){}}}}
+function screen(s){for(const id of['Main','Solo','Multi','Som'])$('#scr'+id).hidden=id!=s;mmsg('');if(s=='Som'){renderVol();renderQ();const ce=$('#cGl'),cw=$('#cWk');ce.checked=EXP.gl;cw.checked=EXP.wk;ce.onchange=()=>{try{localStorage.setItem('langu_gl',ce.checked?'1':'0')}catch(e){}mmsg('Placa de vídeo: vale ao recarregar a página.')};cw.onchange=()=>{EXP.wk=cw.checked;if(EXP.wk&&!WK.w)wkInit();try{localStorage.setItem('langu_wk',cw.checked?'1':'0')}catch(e){}};const ca=$('#cAuto');ca.checked=PREF.auto;ca.onchange=()=>{PREF.auto=ca.checked;AUTO.cap=0;AUTO.low=0;try{localStorage.setItem('langu_auto',ca.checked?'1':'0')}catch(e){}};const cb=$('#cFps');try{cb.checked=localStorage.getItem('langu_fps')=='1'}catch(e){}cb.onchange=()=>{try{localStorage.setItem('langu_fps',cb.checked?'1':'0')}catch(e){}}}}
 function renderFlags(){const f=NET.flag,cust=typeof f=='object',ed=cust?f:{p:3,c1:0,c2:5,s:4,c3:5};
  const img=fl=>`<img src="${flagURL(fl)}">`,sw=(k,v)=>PAL.map(([n,c],i)=>`<button data-fc="${k}:${i}" title="${n}" class="sw ${v==i?'on':''}" style="background:${c}"></button>`).join('');
  let h=`<div class=fprev>${img(f)}</div><div class=subtabs><button class="${cust?'':'on'}" data-fmode=0>Bandeiras prontas</button><button class="${cust?'on':''}" data-fmode=1>${icon('icones/renomear_16x16',16)} Montar a minha</button></div>`;
@@ -1570,12 +1570,12 @@ function startGame(players,n,W,H){if(NET.mode!='solo')NET.speed=1;// multiplayer
  const used=players.map(p=>p.flag).filter(f=>typeof f=='number'),free=FLAGS.map((_,i)=>i).filter(i=>!used.includes(i));let b=0;
  const all=[...players];while(all.length<n){all.push({name:AIN[b++],flag:free.shift(),ai:1})}
  const seed=Math.random()*1e9|0;newGame({seed,W,H,players:all});
- WK.on=WK.ok;if(WK.on)wkPost({t:'new',g:{seed,W,H,players:all},mode:NET.mode,sp:NET.speed});// simulação no outro núcleo
+ WK.on=WK.ok&&EXP.wk;if(WK.on)wkPost({t:'new',g:{seed,W,H,players:all},mode:NET.mode,sp:NET.speed});// simulação no outro núcleo
  enterGame();if(!WK.on)hostLoop();return{seed,W,H}}
 function enterGame(){NET.started=1;if(NET.mode=='client')computeOwner();$('#menu').hidden=true;$('#game').hidden=false;resize();buildTerrain();
  $('#mini').style.aspectRatio=G.W+'/'+G.H;(function loop(n){requestAnimationFrame(loop);
   // limite opcional de 30 FPS com ritmo fixo (um quadro sim, um não, sem tremer)
-  const lim=[45,29,AUTO.cap?45:0][Q.lvl];if(lim&&loop.lt&&n-loop.lt<lim)return;// baixa 20 FPS, média 30, alta livre (ou 20 automático)
+  const lim=AUTO.cap?45:0;if(lim&&loop.lt&&n-loop.lt<lim)return;// livre; 20 FPS só no ajuste automático
   if(loop.lt)PERF.ft.push(n-loop.lt);loop.lt=n;
   if(loadStep())return;// tela de carregamento: monta o mapa antes de mostrar
   const t0=performance.now();const gx=CX===GLX;if(gx)GLX.begin();draw();if(gx)GLX.end();const d=performance.now()-t0;PERF.dr.push(d);if(d<8)ckPrefetch(3)})(0);setInterval(drawMini,500);setInterval(uiRefresh,800);uiRefresh()}
@@ -1656,6 +1656,8 @@ window.addEventListener('load',()=>loadGfx(()=>{for(const r of RES)RI[r]=icon(`i
 // No solo e no anfitrião do multiplayer a simulação (economia, bots, exércitos) roda num Web Worker.
 // A página só desenha e recebe "fotos" do estado, como um jogador conectado. Se o navegador não deixar, roda aqui mesmo.
 const WK={on:false,ok:false,w:null};
+// experimentais (desligados por padrão: em alguns celulares ficaram piores)
+const EXP={gl:(()=>{try{return localStorage.getItem('langu_gl')=='1'}catch(e){return false}})(),wk:(()=>{try{return localStorage.getItem('langu_wk')=='1'}catch(e){return false}})()};
 function wkInit(){try{let w;
   try{w=new Worker(URL.createObjectURL(new Blob([SIMSRC],{type:'text/javascript'})))}
   catch(e){w=new Worker('data:text/javascript;charset=utf-8,'+encodeURIComponent(SIMSRC))}
@@ -1672,6 +1674,6 @@ function hostApply(kid,c){if(WK.on)wkPost({t:'cmd',k:kid,c});else applyCmd(kid,c
 // mudanças do anfitrião (bot assume reino, jogador volta, aviso na crônica)
 function hostSys(id,o,m){const k=G.K[id];if(k)Object.assign(k,o);if(WK.on)wkPost({t:'sys',id,...o,log:m||''});else if(m)log(m)}
 function wkSpeed(){if(WK.on)wkPost({t:'speed',sp:NET.speed,pz:NET.paused})}
-wkInit();
+if(EXP.wk)wkInit();
 
 </script></body></html>
