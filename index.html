@@ -786,7 +786,7 @@ function buildTerrain(){const{W,H,t,f}=MAP,c=document.createElement('canvas');c.
   else if(!f[i]&&q==T.DE&&R()<.06)WL.rk[i]=['decoracao/cacto_16x16',0,0];
   else if(!f[i]&&(q==T.CA||q==T.CL)&&R()<.05)WL.rk[i]=['decoracao/arbusto_16x16',0,0]}
  terrB=document.createElement('canvas');terrB.width=c.width;terrB.height=c.height;terrB.getContext('2d').drawImage(c,0,0);
- WL.clr=new Uint8Array(W*H);for(let i=0;i<W*H;i++)decTile(x,i,(i%W)*TS,(i/W|0)*TS);ckClear(1);LIFE.lay={};LIFE.cs={};LIFE.wm={};for(const k in DIF)delete DIF[k];PLC.clear();
+ WL.clr=new Uint8Array(W*H);for(let i=0;i<W*H;i++)decTile(x,i,(i%W)*TS,(i/W|0)*TS);ckClear(1);LIFE.lay={};LIFE.cs={};LIFE.wm={};LIFE.ck={};for(const k in DIF)delete DIF[k];PLC.clear();
  terrC=c;ownC=roadC=null;RS.ov=RS.rv=-1;buildMini()}
 function mk(){const c=document.createElement('canvas');c.width=G.W*TS;c.height=G.H*TS;return c}
 function drawOwn(){ownC=ownC||mk();const x=ownC.getContext('2d'),W=G.W;x.clearRect(0,0,ownC.width,ownC.height);
@@ -812,8 +812,12 @@ function drawRoads(){roadC=roadC||mk();const x=roadC.getContext('2d'),W=G.W;x.cl
   for(const i of G.roads){const tx=i%W,ty=i/W|0;for(let d=0;d<8;d++){const X=tx+DX[d],Y=ty+DY[d];if(X<0||Y<0||X>=W||Y>=G.H)continue;const j=Y*W+X;
    if(j>i&&ROAD[j]){x.moveTo(tx*TS+8,ty*TS+8);x.lineTo(X*TS+8,Y*TS+8)}}}x.stroke()}drawBridges(x)}
 
-const PLC=new Map();// placas das cidades
+const PLC=new Map(),BDG=new Map();// placas das cidades e selos dos exércitos
 // compara com a versão anterior e marca só os blocos que mudaram
+function drawCity(x,c){const X=c.x*TS,Y=c.y*TS,col=G.K[c.k].col,gr=c.cap&&c.pop>=120,lift=gr?10:0;
+ spr2(x,gr?'construcoes/castelo_grande_32x32':c.cap?'construcoes/castelo_16x16':'construcoes/centro_vila_16x16',0,X+8,Y+15,col);
+ x.drawImage(IM['bandeiras/mastro_4x16'],X+11,Y-13-lift);x.drawImage(flagCanvas(G.K[c.k].flag),X+14,Y-12-lift,12,8)}
+const cityLook=c=>c.k+'|'+(c.cap?1:0)+'|'+(c.cap&&c.pop>=120?1:0)+'|'+JSON.stringify(G.K[c.k].flag);
 const DIF={};function dirtyDiff(n,A,m){const o=DIF[n];DIF[n]=A.slice();if(!o||o.length!=A.length)return ckClear();const W=G.W;for(let i=0;i<A.length;i++)if(A[i]!=o[i]){const x=i%W,y=i/W|0;ckDirty(x-m,y-m,x+m,y+m)}}
 function draw(){const dpr=DPR(),z=cam.z*dpr;CX.setTransform(1,0,0,1,0,0);CX.fillStyle='#0d2240';CX.fillRect(0,0,CV.width,CV.height);
  if(!G||!terrC||!G.K.length)return;
@@ -827,9 +831,9 @@ function draw(){const dpr=DPR(),z=cam.z*dpr;CX.setTransform(1,0,0,1,0,0);CX.fill
  if(terrB&&G.phase=='play'&&cam.z>=.6)drawAnim(vx0,vy0,vx1,vy1);else{BL(terrC);BL(roadC);BL(ownC)}// bem longe: mapa simples, sem construções
  if(G.phase=='play'){drawLife(vx0,vy0,vx1,vy1);if(cam.z>=1)drawVillageLife(vx0,vy0,vx1,vy1)}if(cam.z>=1)drawFauna(vx0,vy0,vx1,vy1);
  const bl=performance.now()%800<400;
- for(const c of G.C){if(c.x<vx0-1||c.y<vy0-1||c.x>vx1+1||c.y>vy1+1)continue;const X=c.x*TS,Y=c.y*TS,col=G.K[c.k].col;
-  const gr=c.cap&&c.pop>=120,lift=gr?10:0;spr2(CX,gr?'construcoes/castelo_grande_32x32':c.cap?'construcoes/castelo_16x16':'construcoes/centro_vila_16x16',0,X+8,Y+15,col);
-  CX.drawImage(IM['bandeiras/mastro_4x16'],X+11,Y-13-lift);CX.drawImage(flagCanvas(G.K[c.k].flag),X+14,Y-12-lift,12,8);
+ const inCk=terrB&&G.phase=='play'&&cam.z>=.6;// perto: castelos já estão nos blocos prontos
+ for(const c of G.C){if(c.x<vx0-1||c.y<vy0-1||c.x>vx1+1||c.y>vy1+1)continue;const X=c.x*TS,Y=c.y*TS;
+  if(!inCk)drawCity(CX,c);
   if(c.sg){const fr=LIFE.t*9|0;spr2(CX,'efeitos/fogo_8x12_4f',fr,X+3,Y+13);spr2(CX,'efeitos/fogo_8x12_4f',fr+2,X+13,Y+8)}}
  const big=cam.z>=1;if(big&&G.phase=='play')drawWar(vx0,vy0,vx1,vy1);// carroças/barcos de comércio não são mais desenhados
  for(const a of G.A){if(a.x<vx0-1||a.y<vy0-1||a.x>vx1+1||a.y>vy1+1)continue;let X=a.x*TS,Y=a.y*TS;if(cityAt(a.x,a.y)){X+=6;Y+=6}
@@ -860,8 +864,12 @@ function draw(){const dpr=DPR(),z=cam.z*dpr;CX.setTransform(1,0,0,1,0,0);CX.fill
    CX.drawImage(pc.c,x0,y0)}}
  const nsc=Math.max(1,Math.round(dpr));CX.font=`bold ${Math.round(9*dpr)}px monospace`;
  for(const a of G.A){const o=cityAt(a.x,a.y)?6:0,sx=(a.x*TS+o+8-cam.x)*z,sy=(a.y*TS+o+16-cam.y)*z;if(sx<-20||sy<-20||sx>CV.width+20||sy>CV.height+20)continue;
-  const n=Math.ceil(size(a)),r=(n>99?9:7)*dpr,bx=sx+5*dpr*cam.z,by=sy-18*dpr*Math.min(cam.z,2)/2;CX.fillStyle='#1a1008e8';CX.strokeStyle=G.K[a.k].col;CX.lineWidth=1.5*dpr;
-  CX.beginPath();CX.arc(bx,by,r+(n>99?3:1)*dpr,0,7);CX.fill();CX.stroke();fdraw(CX,String(n),'n',bx,by+4*nsc,null,nsc,'center');if(a.f){CX.strokeStyle='#ffb04a';CX.lineWidth=dpr;CX.stroke()}}
+  const n=Math.ceil(size(a)),bx=sx+5*dpr*cam.z,by=sy-18*dpr*Math.min(cam.z,2)/2,bk=n+'|'+G.K[a.k].col+'|'+a.f+'|'+dpr;let bc=BDG.get(bk);
+  if(!bc){// selo com o número em cache (não redesenha círculo e letras todo quadro)
+   const r=(n>99?9:7)*dpr,R=r+(n>99?3:1)*dpr+2*dpr,cv=document.createElement('canvas');cv.width=cv.height=Math.ceil(R*2);const x=cv.getContext('2d');
+   x.fillStyle='#1a1008e8';x.strokeStyle=G.K[a.k].col;x.lineWidth=1.5*dpr;x.beginPath();x.arc(R,R,R-2*dpr,0,7);x.fill();x.stroke();fdraw(x,String(n),'n',R,R+4*nsc,null,nsc,'center');
+   if(a.f){x.strokeStyle='#ffb04a';x.lineWidth=dpr;x.stroke()}if(BDG.size>300)BDG.clear();BDG.set(bk,bc=cv)}
+  CX.drawImage(bc,Math.round(bx-bc.width/2),Math.round(by-bc.height/2))}
  // barra de conquista: quanto da cidade (e do território dela) já foi tomado
  for(const c of G.C){if(!c.sg)continue;const p=clamp(1-c.def/defMax(c),0,1),sx=(c.x*TS+8-cam.x)*z,sy=(c.y*TS-18-cam.y)*z,w=96*dpr,h=11*dpr;
   if(sx<-90||sy<-40||sx>CV.width+90||sy>CV.height+40)continue;const tx=`${c.n}: ${Math.round(p*100)}% tomado`,tsc=Math.max(1,Math.round(dpr*1.5));
@@ -889,7 +897,7 @@ function initInput(){CV=$('#cv');CX=CV.getContext('2d');resize();addEventListene
 // ===== PARTE 4b: VIDA NO MAPA (estilo WorldBox) =====
 // Edifícios aparecem em volta das cidades e aldeões trabalham neles. É só visual: cada aparelho
 // simula os aldeões a partir do estado das cidades (nada disso passa pela rede).
-const LIFE={sig:'',lay:{},vil:[],t:0,last:0,chk:0,wm:{}};
+const LIFE={sig:'',lay:{},vil:[],t:0,last:0,chk:0,wm:{},ck:{}};
 const LOTSP={casa:'house',fazenda:'field',madeireira:'lumber',pedreira:'quarry',mina:'mine',mercado:'market',estaleiro:'dock',quartel:'barracks',obra:'scaffold'};
 const LORD=['mercado','quartel','casa','madeireira','pedreira','mina','estaleiro','fazenda'],LMAX={casa:24,fazenda:14};
 // papel do aldeão por edifício: [alvo, cor do que carrega]
@@ -928,6 +936,7 @@ function layout(){const W=G.W,old=LIFE.lay,cs=LIFE.cs=LIFE.cs||{},occ=new Uint8A
  // só os blocos onde algum lote mudou precisam ser refeitos
  const key=l=>l.x+','+l.y+','+l.b+','+l.v,ks=new Set(),kn=new Set();for(const id in old)for(const l of old[id].L)ks.add(key(l));for(const id in lay)for(const l of lay[id].L)kn.add(key(l));
  for(const k of ks)if(!kn.has(k)){const[x,y]=k.split(',');ckDirty(x-1,y-1,+x+1,+y+1)}for(const k of kn)if(!ks.has(k)){const[x,y]=k.split(',');ckDirty(x-1,y-1,+x+1,+y+1)}
+ for(const c of G.C){const lk=cityLook(c);if(LIFE.ck[c.id]!==lk){LIFE.ck[c.id]=lk;ckDirty(c.x-2,c.y-2,c.x+2,c.y+2)}}
  for(const c of todo){const m=c.b.muralha||0;if(m!=(LIFE.wm[c.id]||0)){LIFE.wm[c.id]=m;ckDirty(c.x-2,c.y-2,c.x+2,c.y+2)}}
  LIFE.lay=lay;const cm={};for(const c of G.C)cm[c.id]=c;const lots=[];for(const id in lay){const c=cm[id];if(c)for(const l of lay[id].L)lots.push([l,G.K[c.k].col])}
  lots.sort((a,b)=>(a[0].b!='fazenda')-(b[0].b!='fazenda')||a[0].y-b[0].y);LIFE.lots=lots;updClear()}
@@ -1126,7 +1135,8 @@ function ckBuild(cx,cy,fr){const N=CK.n,S=N*TS,W=G.W,H=G.H,c=document.createElem
  if(roadC)x.drawImage(roadC,cx*S,cy*S,w,h,0,0,w,h);if(ownC)x.drawImage(ownC,cx*S,cy*S,w,h,0,0,w,h);
  if(G.phase=='play'&&LIFE.lots){x.save();x.translate(-cx*S,-cy*S);const x0=cx*N-1,y0=cy*N-1,x1=cx*N+N,y1=cy*N+N;
   for(const[l,col]of LIFE.lots)if(l.x>=x0&&l.y>=y0&&l.x<=x1&&l.y<=y1)spr2(x,LSP[l.b](l.v),0,l.x*TS+8,l.y*TS+16,l.b=='quartel'?col:null);
-  for(const c of G.C)if(c.b.muralha&&c.x>=x0-2&&c.y>=y0-2&&c.x<=x1+2&&c.y<=y1+2)drawWalls(x,c);x.restore()}
+  for(const c of G.C)if(c.b.muralha&&c.x>=x0-2&&c.y>=y0-2&&c.x<=x1+2&&c.y<=y1+2)drawWalls(x,c);
+  for(const c of G.C)if(c.x>=x0-1&&c.y>=y0-1&&c.x<=x1+1&&c.y<=y1+2)drawCity(x,c);x.restore()}
  return c}
 function drawAnim(vx0,vy0,vx1,vy1){const N=CK.n,S=N*TS,now=performance.now(),fr=(now/240|0)%4,t0=now;
  const c0=Math.max(0,Math.floor(vx0/N)),r0=Math.max(0,Math.floor(vy0/N)),c1=Math.min(Math.ceil(G.W/N)-1,Math.floor(vx1/N)),r1=Math.min(Math.ceil(G.H/N)-1,Math.floor(vy1/N));
@@ -1175,7 +1185,8 @@ function drawVillageLife(vx0,vy0,vx1,vy1){const t=LIFE.t,W=G.W;
     CX.drawImage(IM['vida_agua/rede_pesca_16x16'],bx,by);spr2(CX,'vida_agua/barco_pesca_12x10_2f',t*2,bx+8+ox,by+11+Math.sin(t*1.7)*.8,null,ox<0)}}}}
 // sombras de nuvens passando (todos os zooms)
 function drawClouds(){const im=IM['vida_terra/sombra_nuvem_64x32'];if(!im||!im.width)return;const MW=G.W*TS,MH=G.H*TS,n=Math.max(3,G.W*G.H/450|0),t=performance.now()/1000;
- for(let j=0;j<n;j++){const h=hsh(j*7+G.seed%1000),sc=1.5+(h%3)*.5,x=((h%MW)+t*(5+h%4))%(MW+140)-120,y=(h>>>8)%MH;CX.drawImage(im,x,y,64*sc,32*sc)}}
+ const v0x=cam.x-160,v0y=cam.y-80,v1x=cam.x+innerWidth/cam.z,v1y=cam.y+innerHeight/cam.z;
+ for(let j=0;j<n;j++){const h=hsh(j*7+G.seed%1000),sc=1.5+(h%3)*.5,x=((h%MW)+t*(5+h%4))%(MW+140)-120,y=(h>>>8)%MH;if(x<v0x||y<v0y||x>v1x||y>v1y)continue;CX.drawImage(im,x,y,64*sc,32*sc)}}// só as nuvens na tela
 
 // ===== PARTE 5: INTERFACE (telas de administração) =====
 const UI={tab:null,city:null,army:null,sel:null,mi:0,li:0,lastP:0,rc:null,ph:null};
