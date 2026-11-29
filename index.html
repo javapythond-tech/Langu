@@ -164,7 +164,7 @@ trilhas:{n:'Trilhas',k:'log',c:{ouro:40},d:20,rq:[],t:'+1 raio de território, +
 estradas:{n:'Estradas',k:'log',c:{ouro:80,pedra:40},d:30,rq:['trilhas'],t:'Constrói estradas entre cidades; +25% comércio, +10% crescimento'},
 ruas:{n:'Ruas',k:'log',c:{ouro:100,pedra:60},d:30,rq:['estradas'],t:'+25% moradia, +20% crescimento'},
 cavalos:{n:'Cavalos',k:'log',c:{ouro:80,comida:60},d:25,rq:['trilhas'],t:'+25% velocidade dos exércitos'},
-barcos:{n:'Barcos',k:'log',c:{ouro:90,madeira:60},d:30,rq:[],t:'Exércitos cruzam água (precisa de Estaleiro)'},
+barcos:{n:'Barcos',k:'log',c:{ouro:90,madeira:60},d:30,rq:[],t:'Tropas e colonos embarcam na cidade com Estaleiro e desembarcam em qualquer costa (menos montanha). Sem combate no mar.'},
 pontes:{n:'Pontes',k:'log',c:{ouro:70,madeira:40,pedra:40},d:25,rq:['estradas'],t:'Rios sem penalidade; estradas cruzam rios'},
 rotacao:{n:'Rotação de culturas',k:'eco',c:{ouro:60},d:25,rq:[],t:'+25% comida'},
 ferramentas:{n:'Ferramentas',k:'eco',c:{ouro:70,ferro:20},d:25,rq:[],t:'+25% madeira, pedra e ferro'},
@@ -506,11 +506,16 @@ function astar(sx,sy,tx,ty,cost,lim=25000){const W=G.W,N=W*G.H,s=sy*W+sx,t=ty*W+
  g[s]=0;push(0,s);let it=0;
  while(hp.length&&it++<lim){const i=pop()[1];if(i==t)break;if(cl[i])continue;cl[i]=1;const x=i%W,y=i/W|0;
   for(let d=0;d<8;d++){const X=x+DX[d],Y=y+DY[d];if(X<0||Y<0||X>=W||Y>=G.H)continue;const j=Y*W+X;if(cl[j])continue;
-   const c=cost(X,Y);if(c>=1e9)continue;const ng=g[i]+c*(d>3?1.41:1);if(ng<g[j]){g[j]=ng;fr[j]=i;push(ng+Math.hypot(X-tx,Y-ty)*.5,j)}}}
+   const c=cost(X,Y,x,y);if(c>=1e9)continue;const ng=g[i]+c*(d>3?1.41:1);if(ng<g[j]){g[j]=ng;fr[j]=i;push(ng+Math.hypot(X-tx,Y-ty)*.5,j)}}}
  if(fr[t]<0)return null;const p=[];for(let i=t;i!=s;i=fr[i])p.push([i%W,i/W|0]);return p.reverse()}
-function mc(k){const Tt=G.K[k].tech,boat=Tt.barcos&&G.C.some(c=>c.k==k&&c.b.estaleiro);
- return(x,y)=>{if(x<0||y<0||x>=G.W||y>=G.H)return 1e9;const i=y*G.W+x,t=TER[MAP.t[i]];if(t.wa==1)return boat?1.5:1e9;
+// custo de andar de (fx,fy) para (x,y). Barcos: só se EMBARCA numa cidade sua com Estaleiro (e a tecnologia Barcos);
+// no mar cada exército é um barco; DESEMBARCA em qualquer terra que não seja montanha.
+function mc(k){const Tt=G.K[k].tech,ship=new Set();if(Tt.barcos)for(const c of G.C)if(c.k==k&&c.b.estaleiro)ship.add(c.y*G.W+c.x);
+ return(x,y,fx,fy)=>{if(x<0||y<0||x>=G.W||y>=G.H)return 1e9;const i=y*G.W+x,t=TER[MAP.t[i]],fw=fx===undefined?t.wa==1:TER[MAP.t[fy*G.W+fx]].wa==1;
+  if(t.wa==1){if(fw)return ship.size?1.5:1e9;return ship.has(fy*G.W+fx)?1.5:1e9}// entrar na água: só saindo do estaleiro
+  if(fw&&MAP.t[i]==T.MT)return 1e9;// não desembarca em montanha
   const m=t.wa==2?(Tt.pontes?1:3):t.mv;return ROAD[i]?Math.min(m,.5):m}}
+const onWater=a=>TER[MAP.t[a.y*G.W+a.x]].wa==1;
 
 // ---- economia diária ----
 function econ(k){
@@ -583,21 +588,21 @@ function battle(a,b){const ia=a.y*G.W+a.x,ib=b.y*G.W+b.x,r=()=>.85+Math.random()
  if(size(a)<.3||size(b)<.3){const w=size(a)<.3?b:a,l=w==a?b:a;log(`⚔ ${G.K[w.k].name} venceu uma batalha contra ${G.K[l.k].name}`)}}
 function armyStep(){
  // ataque automático: exército parado e em guerra persegue inimigos a até 3 casas
- for(const a of G.A){if(a.path.length||isCiv(a))continue;const ct=cityAt(a.x,a.y);if(ct&&atWar(a.k,ct.k))continue;// sitiando: não abandona o cerco
+ for(const a of G.A){if(a.path.length||isCiv(a)||onWater(a))continue;const ct=cityAt(a.x,a.y);if(ct&&atWar(a.k,ct.k))continue;// sitiando: não abandona o cerco
   let best=null,bd=4;
-  for(const e of G.A)if(atWar(a.k,e.k)){const d=Math.max(Math.abs(e.x-a.x),Math.abs(e.y-a.y));if(d>0&&d<bd){bd=d;best=e}}
+  for(const e of G.A)if(atWar(a.k,e.k)&&!onWater(e)){const d=Math.max(Math.abs(e.x-a.x),Math.abs(e.y-a.y));if(d>0&&d<bd){bd=d;best=e}}
   if(best&&!(a.nt>G.day)){const p=astar(a.x,a.y,best.x,best.y,mc(a.k),400);if(p&&p.length<=6){a.path=p;a.pr=0}else a.nt=G.day+5}}// sem caminho curto: só tenta de novo em 5 dias
  const arr=[];for(const a of G.A){if(!a.path.length)continue;const K=G.K[a.k],cost=mc(a.k);let sp=9;for(const u in a.u)sp=Math.min(sp,UN[u].sp);
   a.pr+=sp*(K.tech.cavalos?1.25:1)*(K.tech.trilhas?1.1:1)*((FORM[a.fm]||FORM.linha).sp);const civ=isCiv(a);
-  while(a.path.length){if(!civ&&G.A.some(b=>atWar(a.k,b.k)&&dist(a,b)<=1)){a.path=[];break}// encostou no inimigo: para e luta
-   const[nx,ny]=a.path[0],c=cost(nx,ny)*(nx!=a.x&&ny!=a.y?1.41:1);if(c>=1e9){a.path=[];break}if(a.pr<c)break;
+  while(a.path.length){if(!civ&&!onWater(a)&&G.A.some(b=>atWar(a.k,b.k)&&!onWater(b)&&dist(a,b)<=1)){a.path=[];break}// encostou no inimigo: para e luta
+   const[nx,ny]=a.path[0],c=cost(nx,ny,a.x,a.y)*(nx!=a.x&&ny!=a.y?1.41:1);if(c>=1e9){a.path=[];break}if(a.pr<c)break;
    a.pr-=c;a.x=nx;a.y=ny;a.path.shift()}
   if(!a.path.length){a.pr=0;if(!civ&&(!a.goal||a.x==a.goal[0]&&a.y==a.goal[1]))arr.push(a)}}
  // chegou num lugar onde já há um exército seu parado: juntam-se num só (o que chegou absorve os outros)
  for(const a of arr){if(!G.A.includes(a))continue;for(const o of G.A.filter(o=>o!=a&&o.k==a.k&&o.x==a.x&&o.y==a.y&&!o.path.length&&!isCiv(o)&&!o.auto)){
   for(const t in o.u)a.u[t]=(a.u[t]||0)+o.u[t];G.A=G.A.filter(x=>x!=o);if(!G.K[a.k].ai)msg(a.k,`Exércitos unidos: agora ${Math.round(size(a))} tropas`)}}
  for(const a of G.A){a.f=0;a.foe=0}
- const L=G.A;for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];if(!atWar(a.k,b.k)||size(a)<.3||size(b)<.3)continue;const d=dist(a,b);
+ const L=G.A;for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];if(!atWar(a.k,b.k)||size(a)<.3||size(b)<.3||onWater(a)||onWater(b))continue;/* sem combate naval */const d=dist(a,b);
   if(d<=1)battle(a,b);else if(d==2){// só atiradores e cerco alcançam 2 casas
    const sa=str(a,a.y*G.W+a.x,1),sb=str(b,b.y*G.W+b.x,1);if(sa>0){hurt(b,sa*.2);a.f=1;a.foe=b.id}if(sb>0){hurt(a,sb*.2);b.f=1;b.foe=a.id}
    if(size(a)<.3||size(b)<.3){const w=size(a)<.3?b:a,l=w==a?b:a;log(`🏹 ${G.K[w.k].name} destruiu um exército de ${G.K[l.k].name} à distância`)}}}
@@ -605,7 +610,7 @@ function armyStep(){
  for(const a of G.A){if(a.goal&&a.x==a.goal[0]&&a.y==a.goal[1]){a.goal=null;a.rpn=0;const ct=cityAt(a.x,a.y);
    if(ct&&ct.k!=a.k&&!atWar(a.k,ct.k)&&!isCiv(a)&&!G.K[a.k].ai)msg(a.k,`Seu exército chegou a ${ct.n}, mas você não está em guerra com ${G.K[ct.k].name}. Declare guerra para sitiar.`);
    else if(ct&&atWar(a.k,ct.k)&&!G.K[a.k].ai)msg(a.k,`⚔ Cerco a ${ct.n} começou: cerca de ${siegeDays(ct,siegePow(a))} dias para tomar.`)}
-  if(a.goal&&!a.path.length&&!a.f&&!G.A.some(b=>atWar(a.k,b.k)&&dist(a,b)<=1)){if(a.rp>G.day)continue;a.rpn=Math.min(8,(a.rpn||0)+1);a.rp=G.day+a.rpn-1;const p=astar(a.x,a.y,a.goal[0],a.goal[1],mc(a.k),12000);if(p&&p.length)a.path=p;else a.goal=null}}}// se o caminho vive sendo interrompido, espera cada vez mais para recalcular
+  if(a.goal&&!a.path.length&&!a.f&&!G.A.some(b=>atWar(a.k,b.k)&&!onWater(b)&&dist(a,b)<=1)){if(a.rp>G.day)continue;a.rpn=Math.min(8,(a.rpn||0)+1);a.rp=G.day+a.rpn-1;const p=astar(a.x,a.y,a.goal[0],a.goal[1],mc(a.k),12000);if(p&&p.length)a.path=p;else a.goal=null}}}// se o caminho vive sendo interrompido, espera cada vez mais para recalcular
 function sieges(){
  for(const c of [...G.C]){const L=armiesAt(c.x,c.y),M=defMax(c);
   const att=L.filter(a=>atWar(a.k,c.k)&&!isCiv(a)),dfn=L.some(a=>a.k==c.k||G.rel[a.k][c.k]==2);
@@ -652,7 +657,7 @@ function applyCmd(kid,c){const k=G.K[kid];if(!k||!k.alive||G.over)return;const s
   if(city.pop-U.p*n<10)return msg(kid,'População insuficiente');spend(k,U.c,n,'Recrutamento');city.pop-=U.p*n;
   const a=G.A.find(a=>a.k==kid&&a.x==city.x&&a.y==city.y&&!a.path.length&&!!a.u.colono==!!U.civ);
   if(a)a.u[c.u]=(a.u[c.u]||0)+n;else newArmy(kid,city.x,city.y,{[c.u]:n});if(!k.ai)msg(kid,`${n} ${U.n} treinado(s) em ${city.n}`);break}
- case'move':{if(!army)return;army.auto=0;army.rpn=0;army.rp=0;const p=astar(army.x,army.y,c.x|0,c.y|0,mc(kid));if(!p)return msg(kid,'Caminho impossível');army.path=p;army.pr=0;army.goal=[c.x|0,c.y|0];break}
+ case'move':{if(!army)return;army.auto=0;army.rpn=0;army.rp=0;const p=astar(army.x,army.y,c.x|0,c.y|0,mc(kid));if(!p){const K=G.K[kid],hs=G.C.some(c=>c.k==kid&&c.b.estaleiro);return msg(kid,!K.tech.barcos||!hs?'Caminho impossível. Para cruzar a água: pesquise Barcos e construa um Estaleiro; as tropas embarcam saindo da cidade do estaleiro.':'Caminho impossível (não dá para desembarcar em montanha).')}army.path=p;army.pr=0;army.goal=[c.x|0,c.y|0];break}
  case'stance':case'fmt':if(army&&FORM[c.f])army.fm=c.f;break;
  case'form':{if(!army)return;const pool=G.A.filter(o=>o.k==kid&&o.x==army.x&&o.y==army.y&&!o.path.length&&!isCiv(o));if(!pool.includes(army))pool.unshift(army);
   const tot={};for(const o of pool)for(const t in o.u)tot[t]=(tot[t]||0)+o.u[t];
@@ -698,7 +703,8 @@ function settlers(){for(const a of [...G.A]){if(!a.auto||!a.u.colono||a.path.len
 
 // ---- bots ----
 function findSite(id){const cs=citiesOf(id);let best=null,bs=-1e9;
- for(let s=0;s<250;s++){const c=cs[Math.random()*cs.length|0],x=c.x+(Math.random()*26-13|0),y=c.y+(Math.random()*26-13|0);
+ const K=G.K[id],R=K.tech.barcos&&cs.some(c=>c.b.estaleiro)?20:13;// com barcos os colonos procuram mais longe (outras ilhas)
+ for(let s=0;s<250;s++){const c=cs[Math.random()*cs.length|0],x=c.x+(Math.random()*R*2-R|0),y=c.y+(Math.random()*R*2-R|0);
   if(canSettle(id,x,y))continue;const d=Math.hypot(x-c.x,y-c.y);if(d<5)continue;const f=calcFx(x,y),sc=f.f*2+f.w+f.s+f.i+f.wa*.5-d*.08;if(sc>bs){bs=sc;best=[x,y]}}
  return best}
 function aiTurn(k){const id=k.id,st=k.st,cs=citiesOf(id);if(!cs.length)return;k.auto=1;if(k.imp==null||G.day%120==k.id)k.imp=[.05,.1,.15,.2][Math.random()*4|0];k.ex=k.ex||{};for(const o of G.K)if(o.id!=id&&G.rel[id][o.id]==2)k.ex[o.id]=1;
