@@ -101,7 +101,7 @@ table{width:100%;border-collapse:collapse}td{padding:3px 4px;border-bottom:1px s
  <div class="box" id="scrSom" hidden><h2>Configurações</h2><small>Tudo fica salvo neste aparelho.</small><h4>Qualidade gráfica</h4><div class="row" id="qPick" style="justify-content:center"></div><small id="qDesc"></small><h4>Desempenho</h4><label style="justify-content:center"><input type="checkbox" id="cFps"> Mostrar FPS durante o jogo</label><label style="justify-content:center"><input type="checkbox" id="c60"> Ativar 60 FPS (mais fluido, pesa mais no celular)</label><h4>Som</h4><div id="volMenu" style="display:flex;flex-direction:column;align-items:center;gap:4px;margin:8px 0"></div><button class="pap" data-scr="Main" data-ic="voltar">Voltar</button></div>
  <div class="box" id="scrSolo" hidden><h2>Jogo solo</h2><small>Você contra bots simples — ótimo para testar. Os bots usam as bandeiras restantes.</small>
   <label>Reinos (você + bots) <select id="mN"><option value="1">1 (sem bots)</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
-  <label>Mapa <select id="mSize"><option value="72x48">Pequeno</option><option value="96x64" selected>Médio</option><option value="128x84">Grande</option></select></label>
+  <label>Mapa <select id="mSize"><option value="72x48">Pequeno</option><option value="96x64" selected>Médio</option><option value="128x84">Grande</option></select></label><label>Tipo de mapa <select id="mType"><option value="0">Continente</option><option value="1">Ilhas e continentes</option></select></label>
   <button class="big" id="bSolo" data-ic="continuar">Começar</button><button class="pap" data-scr="Main" data-ic="voltar">Voltar</button></div>
  <div class="box" id="scrMulti" hidden><h2>Multiplayer</h2>
   <div id="mpChoose" style="display:contents">
@@ -379,15 +379,20 @@ function initVolUI(){const p=$('#volp');renderVol();
  const tog=()=>{p.hidden=!p.hidden;if(!p.hidden)renderVol()};$('#zsnd').onclick=tog}
 
 // ===== PARTE 2: GERAÇÃO DO MAPA =====
-function genMap(seed,W,H){
+// mt: 0 = continente (um bloco grande no meio); 1 = ilhas e continentes (vários centros de terra separados por mar)
+function genMap(seed,W,H,mt=0){
  const R=RNG(seed),N=W*H;
  const noise=sc=>{const gw=Math.ceil(W/sc)+2,g=new Float32Array(gw*(Math.ceil(H/sc)+2));for(let i=0;i<g.length;i++)g[i]=R();
   return(x,y)=>{const fx=x/sc,fy=y/sc,ix=fx|0,iy=fy|0,tx=fx-ix,ty=fy-iy,sx=tx*tx*(3-2*tx),sy=ty*ty*(3-2*ty),o=iy*gw+ix,a=g[o],b=g[o+1],c=g[o+gw],d=g[o+gw+1];return a+(b-a)*sx+(c-a)*sy+(a-b-c+d)*sx*sy}};
  const n1=noise(18),n2=noise(9),n3=noise(4),m1=noise(15),m2=noise(6);
  const t=new Uint8Array(N),f=new Uint8Array(N),h=new Float32Array(N),rd=new Int8Array(N).fill(-1);
+ // ilhas: 3 a 6 centros espalhados, cada um com seu tamanho (sorteados só neste tipo, para o continente continuar igual)
+ const IS=[];if(mt==1){const RI2=RNG(seed^0x5bd1e995),n=3+(RI2()*4|0);for(let j=0;j<n;j++){let cx,cy,ok=0;for(let k=0;k<40&&!ok;k++){cx=W*(.15+RI2()*.7);cy=H*(.15+RI2()*.7);ok=IS.every(([a,b])=>Math.hypot(a-cx,b-cy)>Math.min(W,H)*.34)}IS.push([cx,cy,Math.min(W,H)*(.14+RI2()*.1)])}}
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
   const i=y*W+x,d=Math.max(Math.abs(x/W*2-1),Math.abs(y/H*2-1));
-  const e=n1(x,y)*.55+n2(x,y)*.3+n3(x,y)*.15-Math.pow(d,4)*.6+.1;h[i]=e;
+  let e=n1(x,y)*.55+n2(x,y)*.3+n3(x,y)*.15-Math.pow(d,4)*.6+.1;
+  if(mt==1){let dc=9;const wob=1+(n2(x,y)-.5)*.7;for(const[cx,cy,r]of IS){const q=Math.hypot((x-cx)/r,(y-cy)/r)*wob;if(q<dc)dc=q}/* bordas irregulares */e=n1(x,y)*.5+n2(x,y)*.32+n3(x,y)*.18-Math.pow(d,6)*.5+.31-dc*dc*.36}
+  h[i]=e;
   const m=m1(x,y)*.65+m2(x,y)*.35;
   t[i]=e<.42?T.OC:e<.445?T.PR:e>.79?T.MT:e>.7?T.CL:m<.34?T.DE:m>.64&&e<.55?T.PA:m>.52?T.FL:T.CA}
  // água ligada à borda = oceano; resto = lago
@@ -465,8 +470,8 @@ function power(k){let p=0;for(const a of G.A)if(a.k==k)for(const u in a.u)p+=a.u
 
 // players: [{name,flag,cap,ai}]
 function newGame(o){
- MAP=genMap(o.seed,o.W,o.H);const n=o.players.length;
- G={seed:o.seed,W:o.W,H:o.H,day:0,phase:'place',K:[],C:[],A:[],rel:[],emb:[],wd:{},pna:{},offers:[],log:[],roads:[],rv:0,ov:0,nid:1,ni:(o.seed%CN.length),mi:0,over:null};
+ MAP=genMap(o.seed,o.W,o.H,o.mt||0);const n=o.players.length;
+ G={seed:o.seed,W:o.W,H:o.H,mt:o.mt||0,day:0,phase:'place',K:[],C:[],A:[],rel:[],emb:[],wd:{},pna:{},offers:[],log:[],roads:[],rv:0,ov:0,nid:1,ni:(o.seed%CN.length),mi:0,over:null};
  o.players.forEach((p,i)=>{
   G.K.push({id:i,name:clean(p.name,22)||'Reino '+(i+1),flag:normFlag(p.flag),col:flagCol(normFlag(p.flag)),ai:!!p.ai,alive:1,cap:clean(p.cap,18)||CN[G.ni++%CN.length],pos:null,
    st:{ouro:200,comida:150,madeira:150,pedra:80,ferro:30},inc:{},tr:{},pop:0,tax:.3,imp:.1,ex:{},pol:{agr:50,ind:50,com:50,mil:50},auto:1,exp:1,lastExp:0,tech:{},res:null,msgs:[]});
@@ -824,7 +829,7 @@ function buildMini(){const{W,H,t}=MAP,c=document.createElement('canvas');c.width
 function buildMiniOwn(){const W=G.W,H=G.H,c=miniOwn||document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),id=x.createImageData(W,H);
  for(let i=0;i<W*H;i++){const o=OWN[i];if(o<0)continue;const[r,g,b]=hex(G.K[o].col);id.data[i*4]=r;id.data[i*4+1]=g;id.data[i*4+2]=b;id.data[i*4+3]=OWN[i-1]!=o||OWN[i+1]!=o||OWN[i-W]!=o||OWN[i+W]!=o?230:110}
  x.putImageData(id,0,0);miniOwn=c}
-function drawMini(){const m=$('#mini');if(!m||m.hidden||!miniBase||!G.K.length)return;const mk2=G.day+'|'+(NET.sn||0)+'|'+G.ov+'|'+(cam.x|0)+'|'+(cam.y|0)+'|'+cam.z+'|'+m.clientWidth+'|'+G.phase;if(mk2===drawMini.k)return;drawMini.k=mk2;// nada mudou: não redesenhaconst d=devicePixelRatio||1,cw=m.clientWidth*d,ch=m.clientHeight*d;if(m.width!=cw){m.width=cw;m.height=ch}
+function drawMini(){const m=$('#mini');if(!m||m.hidden||!miniBase||!G.K.length)return;const mk2=G.day+'|'+(NET.sn||0)+'|'+G.ov+'|'+(cam.x|0)+'|'+(cam.y|0)+'|'+cam.z+'|'+m.clientWidth+'|'+G.phase;if(mk2===drawMini.k)return;drawMini.k=mk2;/* nada mudou: não redesenha */const d=devicePixelRatio||1,cw=m.clientWidth*d,ch=m.clientHeight*d;if(m.width!=cw){m.width=cw;m.height=ch}
  const x=m.getContext('2d'),s=cw/G.W;x.imageSmoothingEnabled=false;x.drawImage(miniBase,0,0,cw,ch);if(miniOwn)x.drawImage(miniOwn,0,0,cw,ch);
  for(const a of G.A)if(atWar(NET.me,a.k)){x.fillStyle='#ff3b2f';x.fillRect(a.x*s-s,a.y*s-s,s*3,s*3)}
  for(const c of G.C){const r=(c.cap?2.2:1.5)*s;x.fillStyle='#1a1008';x.fillRect(c.x*s-r-d,c.y*s-r-d,2*r+2*d,2*r+2*d);x.fillStyle=c.cap?'#ffe27a':'#f3e6c6';x.fillRect(c.x*s-r,c.y*s-r,2*r,2*r)}
@@ -1516,11 +1521,11 @@ function renderFlags(){const f=NET.flag,cust=typeof f=='object',ed=cust?f:{p:3,c
   <b>Cor do símbolo</b><div class=swg>${sw(3,ed.c3)}</div>`;
  $('#flagPick').innerHTML=h}
 // players: lista de {name,cap,flag}; vagas restantes viram bots com as bandeiras livres
-function startGame(players,n,W,H){if(NET.mode!='solo')NET.speed=1;// multiplayer: sem acelerar (só o host pode pausar)
+function startGame(players,n,W,H,mt=0){if(NET.mode!='solo')NET.speed=1;// multiplayer: sem acelerar (só o host pode pausar)
  const used=players.map(p=>p.flag).filter(f=>typeof f=='number'),free=FLAGS.map((_,i)=>i).filter(i=>!used.includes(i));let b=0;
  const all=[...players];while(all.length<n){all.push({name:AIN[b++],flag:free.shift(),ai:1})}
- const seed=Math.random()*1e9|0;newGame({seed,W,H,players:all});
- enterGame();hostLoop();return{seed,W,H}}
+ const seed=Math.random()*1e9|0;newGame({seed,W,H,mt,players:all});
+ enterGame();hostLoop();return{seed,W,H,mt}}
 function enterGame(){NET.started=1;if(NET.mode=='client')computeOwner();$('#menu').hidden=true;$('#game').hidden=false;resize();buildTerrain();
  $('#mini').style.aspectRatio=G.W+'/'+G.H;(function loop(n){requestAnimationFrame(loop);
   // limite opcional de 30 FPS com ritmo fixo (um quadro sim, um não, sem tremer)
@@ -1540,15 +1545,16 @@ function hostLoop(){setInterval(()=>{
 function leaveMulti(){if(NET.peer)NET.peer.destroy();Object.assign(NET,{mode:'solo',peer:null,conns:[],host:null,lobby:[]});$('#lobby').hidden=true;$('#mpChoose').hidden=false;screen('Main')}
 const plist=l=>`<div style="text-align:left">${l.map((p,i)=>`<div>${flagImg(p.flag,18)} <b>${p.name}</b> <small>· capital ${p.cap}</small>${i?'':' 👑'}</div>`).join('')}</div>`;
 const pub=()=>NET.lobby.map(({name,cap,flag})=>({name,cap,flag}));
-function hostLobby(){const v=$('#hSize')?.value,nv=$('#hN')?.value;
+function hostLobby(){const v=$('#hSize')?.value,nv=$('#hN')?.value,tv=$('#hType')?.value;
  $('#lobby').innerHTML=`<small>Código da sala — passe para os amigos:</small><div class=plate>${NET.code}</div>
  <b>Jogadores (${NET.lobby.length}/6)</b>${plist(pub())}
- <label>Total de reinos <select id=hN>${[2,3,4,5,6].filter(n=>n>=NET.lobby.length).map(n=>`<option ${n==Math.max(+nv||4,NET.lobby.length)?'selected':''}>${n}</option>`).join('')}</select></label>
- <small>Vagas sem jogador viram bots.</small>
+ <label>Bots extras <select id=hN>${[0,1,2,3,4,5].filter(n=>n+NET.lobby.length<=6).map(n=>`<option value=${n} ${n==(+nv||0)?'selected':''}>${n?n:'Nenhum'}</option>`).join('')}</select></label>
+ <small>A partida tem só os jogadores da sala — bots apenas se você escolher acima.</small>
+ <label>Tipo de mapa <select id=hType><option value="0">Continente</option><option value="1">Ilhas e continentes</option></select></label>
  <label>Mapa <select id=hSize><option value="72x48">Pequeno</option><option value="96x64" selected>Médio</option><option value="128x84">Grande</option></select></label>
- <button class=big id=bStart>${icon('icones/continuar_16x16',18)} Iniciar partida</button>`;if(v)$('#hSize').value=v;
- $('#bStart').onclick=()=>{const n=Math.max(+$('#hN').value,NET.lobby.length),[W,H]=$('#hSize').value.split('x').map(Number);
-  const g=startGame(pub(),n,W,H);NET.conns.forEach((c,i)=>{c.kid=i+1;c.send(enc({t:'start',...g,me:i+1}))})}}
+ <button class=big id=bStart>${icon('icones/continuar_16x16',18)} Iniciar partida</button>`;if(v)$('#hSize').value=v;if(tv)$('#hType').value=tv;
+ $('#bStart').onclick=()=>{const n=NET.lobby.length+(+$('#hN').value||0),[W,H]=$('#hSize').value.split('x').map(Number);// jogadores da sala + bots escolhidos (nunca completa sozinho)
+  const g=startGame(pub(),n,W,H,+$('#hType').value);NET.conns.forEach((c,i)=>{c.kid=i+1;c.send(enc({t:'start',...g,me:i+1}))})}}
 function hostRoom(tries=0){if(noPeer())return;
  NET.code=Array.from({length:4},()=>'ABCDEFGHJKLMNPRSTUVWXYZ'[Math.random()*23|0]).join('');
  NET.mode='host';NET.lobby=[mySetup()];mmsg('Criando sala...');$('#mpChoose').hidden=true;
@@ -1561,7 +1567,7 @@ function hostRoom(tries=0){if(noPeer())return;
    if(k)for(const o of NET.conns)if(o.kid==k.id&&o!=conn){o.kid=null;try{o.close()}catch(e){}}// a conexão antiga (celular que caiu sem avisar) é trocada pela nova
   if(!k)return conn.send(enc({t:'full',m:'A partida já começou. Para voltar ao seu reino, entre com o mesmo nome de reino que você usava.'}));
    conn.kid=k.id;if(!NET.conns.includes(conn))NET.conns.push(conn);NET.lastRv=-1;NET.lastLog='';if(WK.on)wkPost({t:'full'});
-   conn.send(enc({t:'start',seed:G.seed,W:G.W,H:G.H,me:k.id,re:1}));hostSys(k.id,{ai:false,dc:0},`🔌 ${k.name} voltou ao jogo.`);sfx('partida/jogador_entrou');return}
+   conn.send(enc({t:'start',seed:G.seed,W:G.W,H:G.H,mt:G.mt||0,me:k.id,re:1}));hostSys(k.id,{ai:false,dc:0},`🔌 ${k.name} voltou ao jogo.`);sfx('partida/jogador_entrou');return}
   if(d.t=='join'){if(NET.started||NET.lobby.length>=6)return conn.send(enc({t:'full'}));
    const used=NET.lobby.map(p=>p.flag).filter(f=>typeof f=='number');let f=normFlag(d.flag);if(typeof f=='number'&&used.includes(f)){f=FLAGS.findIndex((_,i)=>!used.includes(i));conn.send(enc({t:'flag',f}))}
    const e={name:clean(d.name,22)||'Reino',cap:clean(d.cap,18)||'Capital',flag:f,conn};NET.conns.push(conn);NET.lobby.push(e);hostLobby();sfx('partida/jogador_entrou');
@@ -1582,7 +1588,7 @@ function joinRoom(){if(noPeer())return;const code=$('#mCode').value.trim().toUpp
    else if(d.t=='flag'){NET.flag=d.f;renderFlags();mmsg('Sua bandeira já estava em uso — você recebeu outra. Aguardando o anfitrião...')}
    else if(d.t=='lobby'){sfx('partida/jogador_entrou');$('#lobby').hidden=false;$('#lobby').innerHTML=`<small>Sala</small><div class=plate>${code}</div><b>Jogadores</b>${plist(d.l)}`}
    else if(d.t=='start'&&d.re&&G&&G.seed==d.seed){NET.me=d.me;toast('🔌 Reconectado!')}
-   else if(d.t=='start'){NET.me=d.me;MAP=genMap(d.seed,d.W,d.H);G={seed:d.seed,W:d.W,H:d.H,day:0,phase:'place',K:[],C:[],A:[],rel:[],emb:[],wd:{},pna:{},offers:[],log:[],roads:[],rv:-1,ov:-1};initDerived()}
+   else if(d.t=='start'){NET.me=d.me;MAP=genMap(d.seed,d.W,d.H,d.mt||0);G={seed:d.seed,W:d.W,H:d.H,mt:d.mt||0,day:0,phase:'place',K:[],C:[],A:[],rel:[],emb:[],wd:{},pna:{},offers:[],log:[],roads:[],rv:-1,ov:-1};initDerived()}
    else if(d.t=='snap'&&G){NET.sn=(NET.sn||0)+1;const first=!G.K.length;NET.speed=d.sp;NET.paused=d.pz;delete d.sp;delete d.pz;Object.assign(G,d);if(first)enterGame()}})};
  p.on('open',()=>{if(!NET.host)link()})}
 window.addEventListener('load',()=>loadGfx(()=>{for(const r of RES)RI[r]=icon(`icones/${r}_16x16`,16);initFonts();
@@ -1596,7 +1602,7 @@ window.addEventListener('load',()=>loadGfx(()=>{for(const r of RES)RI[r]=icon(`i
   if(d.fl!=null)NET.flag=+d.fl;else if(d.fmode!=null)NET.flag=d.fmode=='1'?{...cur}:0;else if(d.fp!=null)NET.flag={...cur,p:+d.fp};else if(d.fs!=null)NET.flag={...cur,s:+d.fs};
   else if(d.fc){const[k,v]=d.fc.split(':');NET.flag={...cur,['c'+k]:+v}}renderFlags()});
  document.querySelectorAll('[data-scr]').forEach(b=>b.onclick=()=>screen(b.dataset.scr));
- $('#bSolo').onclick=()=>{NET.mode='solo';const[W,H]=$('#mSize').value.split('x').map(Number);startGame([mySetup()],+$('#mN').value,W,H)};
+ $('#bSolo').onclick=()=>{NET.mode='solo';const[W,H]=$('#mSize').value.split('x').map(Number);startGame([mySetup()],+$('#mN').value,W,H,+$('#mType').value)};
  $('#bHost').onclick=()=>hostRoom();$('#bJoin').onclick=joinRoom;$('#bBackM').onclick=leaveMulti;
  $('#bFull').onclick=()=>{const d=document.documentElement;(d.requestFullscreen||d.webkitRequestFullscreen||(()=>{})).call(d)};
  $('#mCode').addEventListener('keydown',e=>{if(e.key=='Enter')joinRoom()})}));
