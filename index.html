@@ -494,12 +494,12 @@ function checkStart(){if(G.phase!='place'||!G.K.every(k=>k.ai||k.pos))return;pla
  G.phase='play';refreshOwner();log('⚔ Todos escolheram suas terras. A partida começou!')}
 
 // ---- caminho (A*) ----
-function astar(sx,sy,tx,ty,cost){const W=G.W,N=W*G.H,s=sy*W+sx,t=ty*W+tx;if(s==t||!(cost(tx,ty)<1e9))return null;
+function astar(sx,sy,tx,ty,cost,lim=25000){const W=G.W,N=W*G.H,s=sy*W+sx,t=ty*W+tx;if(s==t||!(cost(tx,ty)<1e9))return null;
  const g=new Float32Array(N).fill(1e9),fr=new Int32Array(N).fill(-1),cl=new Uint8Array(N),hp=[];
  const push=(f,i)=>{hp.push([f,i]);let n=hp.length-1;while(n){const p=(n-1)>>1;if(hp[p][0]<=hp[n][0])break;[hp[p],hp[n]]=[hp[n],hp[p]];n=p}};
  const pop=()=>{const top=hp[0],l=hp.pop();if(hp.length){hp[0]=l;let n=0;for(;;){const a=2*n+1,b=a+1;let m=n;if(a<hp.length&&hp[a][0]<hp[m][0])m=a;if(b<hp.length&&hp[b][0]<hp[m][0])m=b;if(m==n)break;[hp[m],hp[n]]=[hp[n],hp[m]];n=m}}return top};
  g[s]=0;push(0,s);let it=0;
- while(hp.length&&it++<25000){const i=pop()[1];if(i==t)break;if(cl[i])continue;cl[i]=1;const x=i%W,y=i/W|0;
+ while(hp.length&&it++<lim){const i=pop()[1];if(i==t)break;if(cl[i])continue;cl[i]=1;const x=i%W,y=i/W|0;
   for(let d=0;d<8;d++){const X=x+DX[d],Y=y+DY[d];if(X<0||Y<0||X>=W||Y>=G.H)continue;const j=Y*W+X;if(cl[j])continue;
    const c=cost(X,Y);if(c>=1e9)continue;const ng=g[i]+c*(d>3?1.41:1);if(ng<g[j]){g[j]=ng;fr[j]=i;push(ng+Math.hypot(X-tx,Y-ty)*.5,j)}}}
  if(fr[t]<0)return null;const p=[];for(let i=t;i!=s;i=fr[i])p.push([i%W,i/W|0]);return p.reverse()}
@@ -581,7 +581,7 @@ function armyStep(){
  for(const a of G.A){if(a.path.length||isCiv(a))continue;const ct=cityAt(a.x,a.y);if(ct&&atWar(a.k,ct.k))continue;// sitiando: não abandona o cerco
   let best=null,bd=4;
   for(const e of G.A)if(atWar(a.k,e.k)){const d=Math.max(Math.abs(e.x-a.x),Math.abs(e.y-a.y));if(d>0&&d<bd){bd=d;best=e}}
-  if(best){const p=astar(a.x,a.y,best.x,best.y,mc(a.k));if(p&&p.length<=6){a.path=p;a.pr=0}}}
+  if(best){const p=astar(a.x,a.y,best.x,best.y,mc(a.k),400);if(p&&p.length<=6){a.path=p;a.pr=0}}}
  const arr=[];for(const a of G.A){if(!a.path.length)continue;const K=G.K[a.k],cost=mc(a.k);let sp=9;for(const u in a.u)sp=Math.min(sp,UN[u].sp);
   a.pr+=sp*(K.tech.cavalos?1.25:1)*(K.tech.trilhas?1.1:1)*((FORM[a.fm]||FORM.linha).sp);const civ=isCiv(a);
   while(a.path.length){if(!civ&&G.A.some(b=>atWar(a.k,b.k)&&dist(a,b)<=1)){a.path=[];break}// encostou no inimigo: para e luta
@@ -782,11 +782,11 @@ function buildTerrain(){const{W,H,t,f}=MAP,c=document.createElement('canvas');c.
  x.putImageData(id,0,0);const D=(k,X,Y)=>{const im=IM[k];if(im&&im.width)x.drawImage(im,X,Y)};
  for(let i=0;i<W*H;i++){const X=(i%W)*TS,Y=(i/W|0)*TS,q=t[i],h=(i*2654435761)>>>0;animTile(x,i,0,X,Y);
   if(q==T.MT)D(`decoracao/pico_montanha_16x16_${1+h%2}`,X,Y);
-  if(f[i]==2)q==T.MT?D('decoracao/rocha_pequena_8x8',X+7,Y+8):D(`decoracao/rocha_16x16_${1+(h>>>5)%2}`,X,Y);
-  else if(!f[i]&&q==T.DE&&R()<.06)D('decoracao/cacto_16x16',X,Y);
-  else if(!f[i]&&(q==T.CA||q==T.CL)&&R()<.05)D('decoracao/arbusto_16x16',X,Y)}
+  if(f[i]==2)WL.rk[i]=q==T.MT?['decoracao/rocha_pequena_8x8',7,8]:[`decoracao/rocha_16x16_${1+(h>>>5)%2}`,0,0];// pedras ficam fora do chão (podem sumir)
+  else if(!f[i]&&q==T.DE&&R()<.06)WL.rk[i]=['decoracao/cacto_16x16',0,0];
+  else if(!f[i]&&(q==T.CA||q==T.CL)&&R()<.05)WL.rk[i]=['decoracao/arbusto_16x16',0,0]}
  terrB=document.createElement('canvas');terrB.width=c.width;terrB.height=c.height;terrB.getContext('2d').drawImage(c,0,0);
- for(let i=0;i<W*H;i++)if(WL.tr[i])treeTile(x,i,0,(i%W)*TS,(i/W|0)*TS);ckClear();
+ WL.clr=new Uint8Array(W*H);for(let i=0;i<W*H;i++)decTile(x,i,(i%W)*TS,(i/W|0)*TS);ckClear(1);LIFE.lay={};LIFE.cs={};LIFE.wm={};
  terrC=c;ownC=roadC=null;RS.ov=RS.rv=-1;buildMini()}
 function mk(){const c=document.createElement('canvas');c.width=G.W*TS;c.height=G.H*TS;return c}
 function drawOwn(){ownC=ownC||mk();const x=ownC.getContext('2d'),W=G.W;x.clearRect(0,0,ownC.width,ownC.height);
@@ -820,7 +820,7 @@ function draw(){const dpr=DPR(),z=cam.z*dpr;CX.setTransform(1,0,0,1,0,0);CX.fill
  const vx0=Math.floor(cam.x/TS)-1,vy0=Math.floor(cam.y/TS)-1,vx1=vx0+Math.ceil(innerWidth/cam.z/TS)+2,vy1=vy0+Math.ceil(innerHeight/cam.z/TS)+2;
  // só o pedaço visível de cada camada grande (desenhar o mapa inteiro custa caro no celular)
  const sx=clamp(vx0,0,G.W)*TS,sy=clamp(vy0,0,G.H)*TS,sw=Math.min(G.W*TS,(vx1+1)*TS)-sx,sh=Math.min(G.H*TS,(vy1+1)*TS)-sy,BL=c=>{if(sw>0&&sh>0)CX.drawImage(c,sx,sy,sw,sh,sx,sy,sw,sh)};
- if(cam.z>=1&&terrB)drawAnim(vx0,vy0,vx1,vy1);else{BL(terrC);BL(roadC)}BL(ownC);
+ if(cam.z>=1&&terrB)drawAnim(vx0,vy0,vx1,vy1);else{BL(terrC);BL(roadC);BL(ownC)}
  if(G.phase=='play'){drawLife(vx0,vy0,vx1,vy1);if(cam.z>=1)drawVillageLife(vx0,vy0,vx1,vy1)}if(cam.z>=1)drawFauna(vx0,vy0,vx1,vy1);
  const bl=performance.now()%800<400;
  for(const c of G.C){const X=c.x*TS,Y=c.y*TS,col=G.K[c.k].col;
@@ -863,7 +863,7 @@ function draw(){const dpr=DPR(),z=cam.z*dpr;CX.setTransform(1,0,0,1,0,0);CX.fill
   const tw=fok(fnorm(tx),'p')?fwidth(fnorm(tx),'p')*tsc:0;CX.drawImage(IM['icones/sob_cerco_16x16'],Math.round(sx-tw/2-13*tsc),Math.round(sy-15*tsc),11*tsc,11*tsc);fdraw(CX,tx,'p',sx,sy-4*tsc,'#fff',tsc,'center')}}
 
 // resolução interna limitada a 2x: telas 3x gastam o dobro de GPU sem diferença visível na pixel art
-const DPR=()=>Math.min(2,devicePixelRatio||1);
+const DPR=()=>Math.min(matchMedia('(pointer:coarse)').matches?1.5:2,devicePixelRatio||1);
 function resize(){const d=DPR();CV.width=innerWidth*d;CV.height=innerHeight*d}
 function zoomAt(sx,sy,nz){nz=clamp(nz,.25,5);const wx=cam.x+sx/cam.z,wy=cam.y+sy/cam.z;cam.z=nz;cam.x=wx-sx/nz;cam.y=wy-sy/nz}
 function centerOn(x,y){cam.x=x*TS+8-innerWidth/2/cam.z;cam.y=y*TS+8-innerHeight/2/cam.z}
@@ -882,7 +882,7 @@ function initInput(){CV=$('#cv');CX=CV.getContext('2d');resize();addEventListene
 // ===== PARTE 4b: VIDA NO MAPA (estilo WorldBox) =====
 // Edifícios aparecem em volta das cidades e aldeões trabalham neles. É só visual: cada aparelho
 // simula os aldeões a partir do estado das cidades (nada disso passa pela rede).
-const LIFE={sig:'',lay:{},vil:[],t:0,last:0,chk:0};
+const LIFE={sig:'',lay:{},vil:[],t:0,last:0,chk:0,wm:{}};
 const LOTSP={casa:'house',fazenda:'field',madeireira:'lumber',pedreira:'quarry',mina:'mine',mercado:'market',estaleiro:'dock',quartel:'barracks',obra:'scaffold'};
 const LORD=['mercado','quartel','casa','madeireira','pedreira','mina','estaleiro','fazenda'],LMAX={casa:24,fazenda:14};
 // papel do aldeão por edifício: [alvo, cor do que carrega]
@@ -895,20 +895,35 @@ function lotScore(b,x,y,d){const i=y*G.W+x,t=MAP.t[i],f=MAP.f[i];
  if(b=='madeireira')return(f==1?3:0)+(t==T.FL?2:0)-d;
  if(b=='pedreira')return(f==2?3:0)+(t==T.CL?2:0)-d;
  return-d-(f?.5:0)}
-function layout(){const W=G.W,occ=new Uint8Array(W*G.H);for(const c of G.C)occ[c.y*W+c.x]=1;LIFE.lay={};
- for(const c of [...G.C].sort((a,b)=>a.id-b.id)){const L=[],R=Math.min(5,3+Math.floor(c.pop/150)),cand=[];
-  for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){const x=c.x+dx,y=c.y+dy;if(x<0||y<0||x>=W||y>=G.H)continue;const i=y*W+x;
-   if(occ[i]||ROAD[i]||TER[MAP.t[i]].wa||(OWN&&OWN[i]>=0&&OWN[i]!=c.k))continue;cand.push([x,y,Math.hypot(dx,dy)])}
-  const want=[],nc=c.b.casa||0;
+// muralhas: paliçada (nível 1) ou pedra (2+), em volta do bloco 3x3 do centro
+function drawWalls(x,c){const m=c.b.muralha||0,pre=m>1?'construcoes/muralha':'construcoes/palicada',X0=(c.x-1)*TS,Y0=(c.y-1)*TS,E=3*TS;
+ for(let i=0;i<3;i++){const X=X0+i*TS;x.drawImage(IM[pre+'_h_16x16'],X,Y0-8);x.drawImage(IM[pre+'_h_16x16'],X,Y0+E-8)}
+ for(let i=0;i<3;i++){const Y=Y0+i*TS;x.drawImage(IM[pre+'_v_16x16'],X0-8,Y);x.drawImage(IM[pre+'_v_16x16'],X0+E-8,Y)}
+ if(m>1)for(const[a,b]of[[X0,Y0],[X0+E,Y0],[X0,Y0+E],[X0+E,Y0+E]])x.drawImage(IM['construcoes/muralha_torre_16x16'],a-8,b-8)}
+// lotes por cidade, incremental: só refaz cidades que mudaram e mantém no lugar os lotes que já existiam
+const csig=c=>c.k+JSON.stringify(c.b)+(c.q[0]?c.q[0].b:'')+(c.pop/150|0);
+function layout(){const W=G.W,old=LIFE.lay,cs=LIFE.cs=LIFE.cs||{},occ=new Uint8Array(W*G.H),lay={},todo=[];
+ for(const c of G.C)occ[c.y*W+c.x]=1;
+ const valid=(c,L)=>L.every(l=>{const i=l.y*W+l.x;return!ROAD[i]&&(!OWN||OWN[i]<0||OWN[i]==c.k)});
+ for(const c of G.C){const sg=csig(c);if(cs[c.id]===sg&&old[c.id]&&valid(c,old[c.id].L)){lay[c.id]=old[c.id];for(const l of old[c.id].L)occ[l.y*W+l.x]=1}else{cs[c.id]=sg;todo.push(c)}}
+ for(const c of todo.sort((a,b)=>a.id-b.id)){const L=[],R=Math.min(5,3+Math.floor(c.pop/150)),cand=[],ok=(x,y)=>{const i=y*W+x;return!(occ[i]||ROAD[i]||TER[MAP.t[i]].wa||(OWN&&OWN[i]>=0&&OWN[i]!=c.k))};
+  for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){const x=c.x+dx,y=c.y+dy;if(x<0||y<0||x>=W||y>=G.H)continue;if(ok(x,y))cand.push([x,y,Math.hypot(dx,dy)])}
+  const want=[],prev={};for(const l of (old[c.id]&&old[c.id].L)||[])if(l.b!='obra')prev[l.b+l.j]=l;
   for(const b of LORD){const n=Math.min(c.b[b]||0,LMAX[b]||3);for(let j=0;j<n;j++)want.push([b,j])}
   if(c.q[0])want.push(['obra',0]);
-  for(const[b,j]of want){const sb=b=='obra'?c.q[0].b:b;let best=null,bs=-50;
-   for(const p of cand){if(occ[p[1]*W+p[0]])continue;const s=lotScore(sb,p[0],p[1],p[2]);if(s>bs){bs=s;best=p}}
-   if(best){occ[best[1]*W+best[0]]=1;L.push({b,x:best[0],y:best[1],v:(best[0]*7+best[1]*13)%6})}}
+  for(const[b,j]of want){const p=prev[b+j];if(p&&ok(p.x,p.y)){occ[p.y*W+p.x]=1;L.push(p);continue}// lote antigo continua onde estava
+   const sb=b=='obra'?c.q[0].b:b;let best=null,bs=-50;
+   for(const q of cand){if(occ[q[1]*W+q[0]])continue;const s=lotScore(sb,q[0],q[1],q[2]);if(s>bs){bs=s;best=q}}
+   if(best){occ[best[1]*W+best[0]]=1;L.push({b,j,x:best[0],y:best[1],v:(best[0]*7+best[1]*13)%6})}}
   const tr=[],rk=[];for(let dy=-5;dy<=5;dy++)for(let dx=-5;dx<=5;dx++){const x=c.x+dx,y=c.y+dy;if(x<0||y<0||x>=W||y>=G.H||occ[y*W+x])continue;
    const f=MAP.f[y*W+x];if(f==1)tr.push([x,y]);else if(f==2)rk.push([x,y])}
-  LIFE.lay[c.id]={L,tr,rk}}}
-const lifeSig=()=>G.C.map(c=>c.id+'.'+c.k+JSON.stringify(c.b)+(c.q[0]?c.q[0].b:'')+(c.pop/150|0)).join('|')+G.ov+'/'+G.rv;
+  lay[c.id]={L,tr,rk}}
+ // só os blocos onde algum lote mudou precisam ser refeitos
+ const key=l=>l.x+','+l.y+','+l.b+','+l.v,ks=new Set(),kn=new Set();for(const id in old)for(const l of old[id].L)ks.add(key(l));for(const id in lay)for(const l of lay[id].L)kn.add(key(l));
+ for(const k of ks)if(!kn.has(k)){const[x,y]=k.split(',');ckDirty(x-1,y-1,+x+1,+y+1)}for(const k of kn)if(!ks.has(k)){const[x,y]=k.split(',');ckDirty(x-1,y-1,+x+1,+y+1)}
+ for(const c of todo){const m=c.b.muralha||0;if(m!=(LIFE.wm[c.id]||0)){LIFE.wm[c.id]=m;ckDirty(c.x-2,c.y-2,c.x+2,c.y+2)}}
+ LIFE.lay=lay;const cm={};for(const c of G.C)cm[c.id]=c;const lots=[];for(const id in lay){const c=cm[id];if(c)for(const l of lay[id].L)lots.push([l,G.K[c.k].col])}
+ lots.sort((a,b)=>(a[0].b!='fazenda')-(b[0].b!='fazenda')||a[0].y-b[0].y);LIFE.lots=lots;updClear()}
 function wantRoles(c){const n=clamp(Math.round(c.pop/9),1,14),e=c.emp||{},tot=c.pop*.7||1,r=[];
  if(c.q.length)r.push('build');for(const b in ROLE){const k=Math.round((e[b]||0)/tot*n);for(let j=0;j<k;j++)r.push(b)}
  while(r.length<n)r.push('idle');return r.slice(0,n)}
@@ -923,7 +938,7 @@ function pickTarget(v,c){const ly=LIFE.lay[c.id]||{L:[],tr:[],rk:[]},lots=b=>ly.
  t=t||{x:c.x,y:c.y};[v.tx,v.ty]=tpx(t.x,t.y);v.st='go'}
 function lifeUpdate(now){const dt=Math.min(.25,(now-(LIFE.last||now))/1000);LIFE.last=now;
  const sp=G.phase=='play'&&!NET.paused&&!G.over?Math.min(NET.speed||1,4):0;LIFE.t+=dt;
- if(now-LIFE.chk>1000){LIFE.chk=now;const s=lifeSig();if(s!=LIFE.sig){LIFE.sig=s;layout()}
+ if(now-LIFE.chk>1000){LIFE.chk=now;layout();
   const by={};for(const v of LIFE.vil)(by[v.c]=by[v.c]||[]).push(v);const keep=[];
   for(const c of G.C){const want=wantRoles(c),have=by[c.id]||[],cnt={};for(const r of want)cnt[r]=(cnt[r]||0)+1;
    for(const v of have)if(cnt[v.r]>0){cnt[v.r]--;keep.push(v)}
@@ -939,17 +954,13 @@ const LSP={casa:v=>`construcoes/casa_16x16_${1+v%3}`,fazenda:v=>`construcoes/faz
  mina:()=>'construcoes/mina_16x16',mercado:()=>'construcoes/comercio_16x16',estaleiro:()=>'construcoes/estaleiro_16x16',quartel:()=>'construcoes/quartel_16x16',obra:()=>'construcoes/obra_16x16'};
 const VSP={fazenda:'lavrador',estaleiro:'pescador',madeireira:'lenhador',pedreira:'canteiro',mina:'mineiro',mercado:'mercador',build:'construtor',idle:'aldeao'};
 function drawLife(vx0,vy0,vx1,vy1){lifeUpdate(performance.now());const cm={};for(const c of G.C)cm[c.id]=c;
+ if(cam.z>=1&&terrB){drawVil(vx0,vy0,vx1,vy1,cm);return}// perto: construções já estão nos blocos prontos
  // fazendas primeiro (chão), depois o resto de cima para baixo
  const all=[];for(const id in LIFE.lay){const c=cm[id];if(!c)continue;for(const l of LIFE.lay[id].L)if(l.x>=vx0&&l.y>=vy0&&l.x<=vx1&&l.y<=vy1)all.push([l,c])}
  all.sort((a,b)=>(a[0].b!='fazenda')-(b[0].b!='fazenda')||a[0].y-b[0].y);
  for(const[l,c]of all)spr2(CX,LSP[l.b](l.v),0,l.x*TS+8,l.y*TS+16,l.b=='quartel'?G.K[c.k].col:null);
- // muralhas: paliçada (nível 1) ou pedra (2+), em volta do bloco 3x3 do centro
- for(const c of G.C){const m=c.b.muralha||0;if(!m||c.x<vx0-2||c.y<vy0-2||c.x>vx1+2||c.y>vy1+2)continue;const pre=m>1?'construcoes/muralha':'construcoes/palicada',X0=(c.x-1)*TS,Y0=(c.y-1)*TS,E=3*TS;
-  for(let i=0;i<3;i++){const X=X0+i*TS;CX.drawImage(IM[pre+'_h_16x16'],X,Y0-8);CX.drawImage(IM[pre+'_h_16x16'],X,Y0+E-8)}
-  for(let i=0;i<3;i++){const Y=Y0+i*TS;CX.drawImage(IM[pre+'_v_16x16'],X0-8,Y);CX.drawImage(IM[pre+'_v_16x16'],X0+E-8,Y)}
-  if(m>1)for(const[a,b]of[[X0,Y0],[X0+E,Y0],[X0,Y0+E],[X0+E,Y0+E]])CX.drawImage(IM['construcoes/muralha_torre_16x16'],a-8,b-8)}
- if(cam.z<1)return;
- for(const v of LIFE.vil){const c=cm[v.c];if(!c)continue;const bx=v.x,by=v.y;if(bx<vx0*TS||by<vy0*TS||bx>vx1*TS+TS||by>vy1*TS+TS)continue;
+ for(const c of G.C)if(c.b.muralha&&c.x>=vx0-2&&c.y>=vy0-2&&c.x<=vx1+2&&c.y<=vy1+2)drawWalls(CX,c)}
+function drawVil(vx0,vy0,vx1,vy1,cm){for(const v of LIFE.vil){const c=cm[v.c];if(!c)continue;const bx=v.x,by=v.y;if(bx<vx0*TS||by<vy0*TS||bx>vx1*TS+TS||by>vy1*TS+TS)continue;
   const base='aldeoes/'+VSP[v.r],f=(LIFE.t*6+v.ph*3)|0,k=v.r=='idle'?(v.st=='work'?base+'_parado_8x8':base+'_andar_8x8_2f'):v.st=='work'?base+'_trabalhar_8x8_2f':v.carry?base+'_carregando_8x8_2f':base+'_andar_8x8_2f';
   spr2(CX,k,f,bx,by+1,G.K[c.k].col,v.fl)}}
 
@@ -1048,7 +1059,7 @@ const isW=q=>TER[q].wa==1;
 const RB=[8,4,2,1],RPC={9:'rio_curva_ne',5:'rio_curva_no',6:'rio_curva_se',10:'rio_curva_so',3:'rio_v',12:'rio_h',13:'rio_t_n',14:'rio_t_s',11:'rio_t_l',7:'rio_t_o',15:'rio_cruz'};
 const ROT={0:0,2:1,1:2,3:3};// saída para leste girada até a direção do rio
 function prepWorld(){const{W,H,t,f,rd}=MAP,N=W*H,at=(x,y)=>x<0||y<0||x>=W||y>=H?-1:y*W+x;
- WL.rl=new Uint8Array(N);WL.rv=new Array(N);WL.fo=new Array(N);WL.tr=new Array(N);WL.dc=new Array(N);
+ WL.rl=new Uint8Array(N);WL.rk=new Array(N);WL.rv=new Array(N);WL.fo=new Array(N);WL.tr=new Array(N);WL.dc=new Array(N);
  for(let i=0;i<N;i++){const x=i%W,y=i/W|0,q=t[i],h=hsh(i);
   if(q==T.RV){// chão embaixo do rio = terreno vizinho mais comum
    const cnt={};for(let d=0;d<4;d++){const j=at(x+DX[d],y+DY[d]);if(j>=0&&!TER[t[j]].wa)cnt[t[j]]=(cnt[t[j]]||0)+1}
@@ -1079,20 +1090,42 @@ function animTile(x,i,fr,X,Y){const ph=hsh(i)>>>9;let d=WL.dc[i];
   if(w==8)x.drawImage(im,f*w,0,w,h,X+(ph%2?9:1),Y,w,h);else x.drawImage(im,f*w,0,w,h,X,Y,w,h)}
  const fo=WL.fo[i];if(fo)for(const k of fo){const im=IM[k];if(im&&im.width)x.drawImage(im,fr*16,0,16,16,X,Y,16,16)}
  const r=WL.rv[i];if(r){const im=IM[r.k];if(im&&im.width){const f=r.rev?3-fr:fr;r.r?rotDraw(x,im,f,X,Y,r.r):x.drawImage(im,f*16,0,16,16,X,Y,16,16)}}}
-function treeTile(x,i,fr,X,Y){const k=WL.tr[i];if(!k)return;const im=IM[k];if(!im||!im.width)return;const n=gfr(k);x.drawImage(im,n>1?((fr+(hsh(i)>>>11))%n)*16:0,0,16,16,X,Y,16,16)}
-// camada animada em blocos de 8x8 quadrados: cada bloco guarda 4 quadros prontos (chão + água + árvores + estradas).
+// árvores e pedras: paradas (sem vento, mais leve) e somem em áreas de cidade e estradas
+function decTile(x,i,X,Y){if(WL.clr&&WL.clr[i])return;const k=WL.tr[i];if(k){const im=IM[k];if(im&&im.width)x.drawImage(im,0,0,16,16,X,Y,16,16)}
+ const r=WL.rk[i];if(r){const im=IM[r[0]];if(im&&im.width)x.drawImage(im,X+r[1],Y+r[2])}}
+// recalcula o que foi limpo: lotes, centro e estradas sempre; resto da área urbana fica com ~1 em 6
+function updClear(){if(!WL.clr||!terrC)return;const W=G.W,H=G.H,n=new Uint8Array(W*H);
+ for(const i of G.roads)n[i]=1;
+ for(const c of G.C){const ly=LIFE.lay[c.id];n[c.y*W+c.x]=1;if(!ly)continue;let ur=1;
+  for(const l of ly.L){n[l.y*W+l.x]=1;ur=Math.max(ur,Math.abs(l.x-c.x),Math.abs(l.y-c.y))}
+  for(let dy=-ur;dy<=ur;dy++)for(let dx=-ur;dx<=ur;dx++){const x=c.x+dx,y=c.y+dy;if(x<0||y<0||x>=W||y>=H)continue;const i=y*W+x;
+   if(!n[i]&&(!OWN||OWN[i]==c.k)&&hsh(i*13+5)%6)n[i]=1}}
+ const tx=terrC.getContext('2d');let ch=0;
+ for(let i=0;i<W*H;i++)if(n[i]!=WL.clr[i]){WL.clr[i]=n[i];if(!WL.tr[i]&&!WL.rk[i])continue;ch++;const X=(i%W)*TS,Y=(i/W|0)*TS;
+  tx.drawImage(terrB,X,Y,TS,TS,X,Y,TS,TS);animTile(tx,i,0,X,Y);decTile(tx,i,X,Y);ckDirty(X/TS,Y/TS,X/TS,Y/TS)}
+ return ch}
+// camada em blocos de 8x8 quadrados: blocos com água guardam 4 quadros prontos; blocos só de terra, 1 (chão + árvores + estradas).
 // Por quadro de tela só se desenham ~20 imagens; blocos novos são montados aos poucos (limite de tempo) e os velhos descartados.
-const CK={m:new Map(),n:8,max:70};
-function ckClear(){CK.m.clear()}
+const CK={m:new Map(),n:8,max:70,ver:0};
+function ckClear(hard){if(hard)CK.m.clear();else CK.ver++}// leve: blocos velhos continuam na tela até serem refeitos aos poucos
+function ckDirty(x0,y0,x1,y1){const N=CK.n;for(let cy=Math.floor(y0/N);cy<=Math.floor(y1/N);cy++)for(let cx=Math.floor(x0/N);cx<=Math.floor(x1/N);cx++){const e=CK.m.get(cy*1000+cx);if(e)e.d=(e.d||0)+1}}
+// o bloco tem algo animado (água, espuma, rio)? senão basta 1 quadro
+function ckAnim(cx,cy){const N=CK.n,W=G.W;for(let y=cy*N;y<Math.min(G.H,cy*N+N);y++)for(let x=cx*N;x<Math.min(W,cx*N+N);x++){const i=y*W+x;if(WL.dc[i]||WL.fo[i]||WL.rv[i])return 1}return 0}
+// um bloco pronto = chão + água + árvores/pedras + estradas + cor do território + construções e muralhas (tudo que não se mexe)
 function ckBuild(cx,cy,fr){const N=CK.n,S=N*TS,W=G.W,H=G.H,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');
  const w=Math.min(N,W-cx*N)*TS,h=Math.min(N,H-cy*N)*TS;x.drawImage(terrB,cx*S,cy*S,w,h,0,0,w,h);
- for(let ty=0;ty<N;ty++)for(let tx=0;tx<N;tx++){const X=cx*N+tx,Y=cy*N+ty;if(X>=W||Y>=H)continue;const i=Y*W+X;animTile(x,i,fr,tx*TS,ty*TS);if(WL.tr[i])treeTile(x,i,fr,tx*TS,ty*TS)}
- if(roadC)x.drawImage(roadC,cx*S,cy*S,w,h,0,0,w,h);return c}
+ for(let ty=0;ty<N;ty++)for(let tx=0;tx<N;tx++){const X=cx*N+tx,Y=cy*N+ty;if(X>=W||Y>=H)continue;const i=Y*W+X;animTile(x,i,fr,tx*TS,ty*TS);decTile(x,i,tx*TS,ty*TS)}
+ if(roadC)x.drawImage(roadC,cx*S,cy*S,w,h,0,0,w,h);if(ownC)x.drawImage(ownC,cx*S,cy*S,w,h,0,0,w,h);
+ if(G.phase=='play'&&LIFE.lots){x.save();x.translate(-cx*S,-cy*S);const x0=cx*N-1,y0=cy*N-1,x1=cx*N+N,y1=cy*N+N;
+  for(const[l,col]of LIFE.lots)if(l.x>=x0&&l.y>=y0&&l.x<=x1&&l.y<=y1)spr2(x,LSP[l.b](l.v),0,l.x*TS+8,l.y*TS+16,l.b=='quartel'?col:null);
+  for(const c of G.C)if(c.b.muralha&&c.x>=x0-2&&c.y>=y0-2&&c.x<=x1+2&&c.y<=y1+2)drawWalls(x,c);x.restore()}
+ return c}
 function drawAnim(vx0,vy0,vx1,vy1){const N=CK.n,S=N*TS,now=performance.now(),fr=(now/240|0)%4,t0=now;
  const c0=Math.max(0,Math.floor(vx0/N)),r0=Math.max(0,Math.floor(vy0/N)),c1=Math.min(Math.ceil(G.W/N)-1,Math.floor(vx1/N)),r1=Math.min(Math.ceil(G.H/N)-1,Math.floor(vy1/N));
- for(let cy=r0;cy<=r1;cy++)for(let cx=c0;cx<=c1;cx++){const key=cy*1000+cx;let e=CK.m.get(key);if(!e){e={f:[]};CK.m.set(key,e)}e.u=now;
-  if(!e.f[fr]&&(performance.now()-t0<6||!e.f.length))e.f[fr]=ckBuild(cx,cy,fr);
-  const im=e.f[fr]||e.f.find(Boolean);if(im)CX.drawImage(im,cx*S,cy*S)}
+ for(let cy=r0;cy<=r1;cy++)for(let cx=c0;cx<=c1;cx++){const key=cy*1000+cx;let e=CK.m.get(key);if(!e){e={f:[],fv:[],d:0};CK.m.set(key,e)}e.u=now;
+  if(e.an===undefined)e.an=ckAnim(cx,cy);const f=e.an?fr:0,v=CK.ver+':'+e.d;
+  if(e.fv[f]!==v&&(!e.f[f]||performance.now()-t0<3)){e.f[f]=ckBuild(cx,cy,f);e.fv[f]=v}
+  const im=e.f[f]||e.f.find(Boolean);if(im)CX.drawImage(im,cx*S,cy*S)}
  const mx=Math.max(CK.max,((c1-c0+1)*(r1-r0+1)*1.5)|0);if(CK.m.size>mx){const a=[...CK.m.entries()].sort((p,q)=>p[1].u-q[1].u);for(let j=0;j<a.length-mx;j++)CK.m.delete(a[j][0])}}
 // pontes nas estradas que cruzam rios: madeira (tecnologia Pontes) e pedra quando o dono do território tem Ruas
 function drawBridges(x){const W=G.W;for(const i of G.roads){if(MAP.t[i]!=T.RV)continue;const tx=i%W,ty=i/W|0,h=(tx>0&&ROAD[i-1])||(tx<W-1&&ROAD[i+1]),v=(ty>0&&ROAD[i-W])||(ty<G.H-1&&ROAD[i+W]);
