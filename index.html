@@ -582,12 +582,15 @@ function armyStep(){
   let best=null,bd=4;
   for(const e of G.A)if(atWar(a.k,e.k)){const d=Math.max(Math.abs(e.x-a.x),Math.abs(e.y-a.y));if(d>0&&d<bd){bd=d;best=e}}
   if(best){const p=astar(a.x,a.y,best.x,best.y,mc(a.k));if(p&&p.length<=6){a.path=p;a.pr=0}}}
- for(const a of G.A){if(!a.path.length)continue;const K=G.K[a.k],cost=mc(a.k);let sp=9;for(const u in a.u)sp=Math.min(sp,UN[u].sp);
+ const arr=[];for(const a of G.A){if(!a.path.length)continue;const K=G.K[a.k],cost=mc(a.k);let sp=9;for(const u in a.u)sp=Math.min(sp,UN[u].sp);
   a.pr+=sp*(K.tech.cavalos?1.25:1)*(K.tech.trilhas?1.1:1)*((FORM[a.fm]||FORM.linha).sp);const civ=isCiv(a);
   while(a.path.length){if(!civ&&G.A.some(b=>atWar(a.k,b.k)&&dist(a,b)<=1)){a.path=[];break}// encostou no inimigo: para e luta
    const[nx,ny]=a.path[0],c=cost(nx,ny)*(nx!=a.x&&ny!=a.y?1.41:1);if(c>=1e9){a.path=[];break}if(a.pr<c)break;
    a.pr-=c;a.x=nx;a.y=ny;a.path.shift()}
-  if(!a.path.length)a.pr=0}
+  if(!a.path.length){a.pr=0;if(!civ&&(!a.goal||a.x==a.goal[0]&&a.y==a.goal[1]))arr.push(a)}}
+ // chegou num lugar onde já há um exército seu parado: juntam-se num só (o que chegou absorve os outros)
+ for(const a of arr){if(!G.A.includes(a))continue;for(const o of G.A.filter(o=>o!=a&&o.k==a.k&&o.x==a.x&&o.y==a.y&&!o.path.length&&!isCiv(o)&&!o.auto)){
+  for(const t in o.u)a.u[t]=(a.u[t]||0)+o.u[t];G.A=G.A.filter(x=>x!=o);if(!G.K[a.k].ai)msg(a.k,`Exércitos unidos: agora ${Math.round(size(a))} tropas`)}}
  for(const a of G.A){a.f=0;a.foe=0}
  const L=G.A;for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];if(!atWar(a.k,b.k)||size(a)<.3||size(b)<.3)continue;const d=dist(a,b);
   if(d<=1)battle(a,b);else if(d==2){// só atiradores e cerco alcançam 2 casas
@@ -1250,7 +1253,8 @@ P.exer=()=>{const k=myK(),cs=citiesOf(NET.me);if(!cs.some(c=>c.id==UI.rc))UI.rc=
  `+trainGrid(c)+`<small>Novas unidades (Arqueiros, Cavalaria, Balestra, Catapulta, Canhão) são liberadas na aba Tecnologia.</small><h4>Seus exércitos</h4>`;
  const L=armiesOf(NET.me);h+=L.length?'':'<p>Nenhum exército.</p>';
  return h+L.map(a=>`<div class=card>${NV(`Exército ${a.id}`,'exercito',a.id,'lnk')} ${a.auto?'👣 colonos automáticos · ':''}${a.f?'<span class=dn>⚔ em batalha</span>':a.path.length?'🏃 marchando':'⛺ parado'} ${NV('📍','center','a'+a.id,'sm')}<br><small>${unitsStr(a.u)}</small></div>`).join('')};
-P.exercito=()=>{const a=G.A.find(x=>x.id==UI.army&&x.k==NET.me);if(!a)return'Exército não existe mais.';UI.sel=[a.x,a.y];
+P.exercito=()=>{let a=G.A.find(x=>x.id==UI.army&&x.k==NET.me);if(!a&&UI.sel){a=G.A.find(x=>x.k==NET.me&&x.x==UI.sel[0]&&x.y==UI.sel[1]);if(a)UI.army=a.id}// foi unido a outro: segue o novo
+ if(!a)return'Exército não existe mais.';UI.sel=[a.x,a.y];
  const pool=armiesAt(a.x,a.y).filter(o=>o.k==a.k&&!o.path.length&&!isCiv(o)),se=a.u.colono&&canSettle(NET.me,a.x,a.y),tot={};
  for(const o of pool.includes(a)?pool:[a,...pool])for(const t in o.u)if(!UN[t].civ)tot[t]=(tot[t]||0)+o.u[t];
  const cls=new Set(Object.keys(a.u).map(u=>CLS[u]).filter(c=>c!='civ'));
@@ -1258,7 +1262,7 @@ P.exercito=()=>{const a=G.A.find(x=>x.id==UI.army&&x.k==NET.me);if(!a)return'Ex�
  <table>${Object.entries(a.u).map(([t,n])=>`<tr><td>${UN[t].n}</td><td><b>${Math.ceil(n)}</b></td><td><small>${CLSN[CLS[t]]||'Civis'} · ⚔${UN[t].a} 🛡${UN[t].df}</small></td></tr>`).join('')}</table>
  ${cls.size>1?`<small class=up>⚔ Armas combinadas: +${(cls.size-1)*7}% de força</small>`:''}`;
 
- h+=`<p class=hint>👉 Toque no mapa para mover. Exércitos inimigos lutam quando ficam lado a lado; arqueiros, balestreiros, catapultas e canhões também atiram a 2 casas. Em guerra, exércitos parados atacam sozinhos inimigos a até 3 casas.</p>`;
+ h+=`<p class=hint>👉 Toque no mapa para mover. Exércitos inimigos lutam quando ficam lado a lado; arqueiros, balestreiros, catapultas e canhões também atiram a 2 casas. Em guerra, exércitos parados atacam sozinhos inimigos a até 3 casas. Mandar um exército para onde já há outro seu junta os dois.</p>`;
  if(Object.keys(tot).length)h+=`<h4>Montar exército</h4><small>Junte tropas deste local (de todos os seus exércitos parados aqui) num novo exército. Misturar tipos dá bônus.</small>
   <div class=grid>${Object.entries(tot).map(([t,n])=>`<div class=card><b>${UN[t].n}</b> <small>(${Math.floor(n)})</small><br><input type=number id="fu_${t}" min=0 max=${Math.floor(n)} value=0 style="width:70px"></div>`).join('')}</div>
   <button data-act="form:${a.id}">⚑ Criar exército</button>`;
