@@ -1286,7 +1286,7 @@ function renderTabs(){if(!G)return;const n=G.offers.filter(f=>f.t==NET.me).lengt
 function renderTop(){const k=myK();if(!k)return;const y=Math.floor(G.day/360)+1,d=G.day%360;
  const chips=G.phase=='place'?`<span class=phase>🚩 Escolha de terras — ${G.K.filter(k=>!k.ai&&k.pos).length}/${G.K.filter(k=>!k.ai).length} jogadores prontos</span>`:
   `<span class=chips>${RES.map(r=>{const v=k.inc[r]||0;return`<span class=chip title="${r}: ${fm(k.st[r])} (${v>=0?'+':''}${v.toFixed(1)}/dia)">${RI[r]} ${ftxt(fm(k.st[r]),'p','#fbecc8',2)}<i class=${v>=0?'up':'dn'}>${v>=0?'+':''}${fm(v)}</i></span>`}).join('')}</span>`;
- const sp=NET.mode!='client'&&G.phase=='play'?`<span class=spd>${[[0,icon('icones/pausar_16x16',14)],[1,ftxt('1×','p','#fbecc8',2)],[2,ftxt('2×','p','#fbecc8',2)],[4,ftxt('4×','p','#fbecc8',2)]].map(([s,l])=>`<button data-sp="${s}" class="${(NET.paused?0:NET.speed)==s?'on':''}">${l}</button>`).join('')}</span>`:'';
+ const sp=NET.mode!='client'&&G.phase=='play'?`<span class=spd>${[[0,icon('icones/pausar_16x16',14)],[1,ftxt('1×','p','#fbecc8',2)],[2,ftxt('2×','p','#fbecc8',2)],[4,ftxt('4×','p','#fbecc8',2)]].filter(([s])=>NET.mode=='solo'||s<2).map(([s,l])=>`<button data-sp="${s}" class="${(NET.paused?0:NET.speed)==s?'on':''}">${l}</button>`).join('')}</span>`:'';
  const h=`<span class=kname>${flagImg(k.flag,16)} ${ftxt(k.name,'p','#fbecc8',2)}</span>${chips}${G.phase=='play'?`<span class=date>${icon('icones/dia_16x16',15)} ${ftxt(`Ano ${y} · dia ${d}`,'p','#fbecc8',2)}${NET.paused?' '+icon('icones/pausar_16x16',14):''}</span>`:''}${sp}`;
  const el=$('#top');if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}}
 function renderInfo(){const el=$('#info');let h='';
@@ -1327,7 +1327,7 @@ function initUI(){
   if(d.c){const c=JSON.parse(d.c);sfx({build:'trabalho/martelo',research:'interface/confirmar',move:'combate/tambor_marcha',settle:'interface/bandeira',fmt:'combate/formacao',tax:'interface/moeda'}[c.a]||'interface/clique',.9)}
   else if(d.nav&&!d.nav.startsWith('center'))sfx('interface/aba');else if(d.sp!=null)sfx(+d.sp?'interface/velocidade':'interface/pausar');else sfx('interface/clique',.8);
   if(d.c){send(JSON.parse(d.c));setTimeout(()=>{renderPanel(1);renderInfo()},80)}
-  else if(d.sp!=null){const s=+d.sp;if(s){NET.speed=s;NET.paused=false}else NET.paused=true;renderTop()}
+  else if(d.sp!=null){const s=NET.mode=='solo'?+d.sp:Math.min(1,+d.sp);if(s){NET.speed=s;NET.paused=false}else NET.paused=true;renderTop()}
   else if(d.nav){const[t,a]=d.nav.split(':');
    if(t=='center'){const ob=a[0]=='a'?G.A.find(x=>x.id==+a.slice(1)):G.C.find(x=>x.id==+a);if(ob){centerOn(ob.x,ob.y);UI.sel=[ob.x,ob.y];if(innerWidth<760)closePanel()}}
    else if(t==UI.tab&&!a)closePanel();else openTab(t,a?+a:null)}
@@ -1366,7 +1366,8 @@ function renderFlags(){const f=NET.flag,cust=typeof f=='object',ed=cust?f:{p:3,c
   <b>Cor do símbolo</b><div class=swg>${sw(3,ed.c3)}</div>`;
  $('#flagPick').innerHTML=h}
 // players: lista de {name,cap,flag}; vagas restantes viram bots com as bandeiras livres
-function startGame(players,n,W,H){const used=players.map(p=>p.flag).filter(f=>typeof f=='number'),free=FLAGS.map((_,i)=>i).filter(i=>!used.includes(i));let b=0;
+function startGame(players,n,W,H){if(NET.mode!='solo')NET.speed=1;// multiplayer: sem acelerar (só o host pode pausar)
+ const used=players.map(p=>p.flag).filter(f=>typeof f=='number'),free=FLAGS.map((_,i)=>i).filter(i=>!used.includes(i));let b=0;
  const all=[...players];while(all.length<n){all.push({name:AIN[b++],flag:free.shift(),ai:1})}
  const seed=Math.random()*1e9|0;newGame({seed,W,H,players:all});enterGame();hostLoop();return{seed,W,H}}
 function enterGame(){NET.started=1;if(NET.mode=='client')computeOwner();$('#menu').hidden=true;$('#game').hidden=false;resize();buildTerrain();
