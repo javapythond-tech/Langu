@@ -786,7 +786,7 @@ function buildTerrain(){const{W,H,t,f}=MAP,c=document.createElement('canvas');c.
   else if(!f[i]&&q==T.DE&&R()<.06)WL.rk[i]=['decoracao/cacto_16x16',0,0];
   else if(!f[i]&&(q==T.CA||q==T.CL)&&R()<.05)WL.rk[i]=['decoracao/arbusto_16x16',0,0]}
  terrB=document.createElement('canvas');terrB.width=c.width;terrB.height=c.height;terrB.getContext('2d').drawImage(c,0,0);
- WL.clr=new Uint8Array(W*H);for(let i=0;i<W*H;i++)decTile(x,i,(i%W)*TS,(i/W|0)*TS);ckClear(1);LIFE.lay={};LIFE.cs={};LIFE.wm={};
+ WL.clr=new Uint8Array(W*H);for(let i=0;i<W*H;i++)decTile(x,i,(i%W)*TS,(i/W|0)*TS);ckClear(1);LIFE.lay={};LIFE.cs={};LIFE.wm={};for(const k in DIF)delete DIF[k];PLC.clear();
  terrC=c;ownC=roadC=null;RS.ov=RS.rv=-1;buildMini()}
 function mk(){const c=document.createElement('canvas');c.width=G.W*TS;c.height=G.H*TS;return c}
 function drawOwn(){ownC=ownC||mk();const x=ownC.getContext('2d'),W=G.W;x.clearRect(0,0,ownC.width,ownC.height);
@@ -812,23 +812,27 @@ function drawRoads(){roadC=roadC||mk();const x=roadC.getContext('2d'),W=G.W;x.cl
   for(const i of G.roads){const tx=i%W,ty=i/W|0;for(let d=0;d<8;d++){const X=tx+DX[d],Y=ty+DY[d];if(X<0||Y<0||X>=W||Y>=G.H)continue;const j=Y*W+X;
    if(j>i&&ROAD[j]){x.moveTo(tx*TS+8,ty*TS+8);x.lineTo(X*TS+8,Y*TS+8)}}}x.stroke()}drawBridges(x)}
 
+const PLC=new Map();// placas das cidades
+// compara com a versão anterior e marca só os blocos que mudaram
+const DIF={};function dirtyDiff(n,A,m){const o=DIF[n];DIF[n]=A.slice();if(!o||o.length!=A.length)return ckClear();const W=G.W;for(let i=0;i<A.length;i++)if(A[i]!=o[i]){const x=i%W,y=i/W|0;ckDirty(x-m,y-m,x+m,y+m)}}
 function draw(){const dpr=DPR(),z=cam.z*dpr;CX.setTransform(1,0,0,1,0,0);CX.fillStyle='#0d2240';CX.fillRect(0,0,CV.width,CV.height);
  if(!G||!terrC||!G.K.length)return;
- if(RS.ov!=G.ov){if(NET.mode=='client')computeOwner();drawOwn();RS.ov=G.ov}
- const nru=G.K.reduce((a,k)=>a+(k.tech&&k.tech.ruas?1:0),0)+'/'+G.ov;if(RS.rv!=G.rv||RS.ru!=nru){initDerived();drawRoads();ckClear();RS.rv=G.rv;RS.ru=nru}
+ if(RS.ov!=G.ov){if(NET.mode=='client')computeOwner();drawOwn();RS.ov=G.ov;dirtyDiff('own',OWN,1)}// só os blocos onde a fronteira mudou
+ const nru=G.K.reduce((a,k)=>a+(k.tech&&k.tech.ruas?1:0),0);if(RS.rv!=G.rv){initDerived();drawRoads();RS.rv=G.rv;dirtyDiff('road',ROAD,1)}
+ if(RS.ru!=nru){if(RS.ru!==undefined){drawRoads();ckClear()}RS.ru=nru}
  CX.imageSmoothingEnabled=false;const shk=(WAR.shake||0)>0?(Math.random()-.5)*2*WAR.shake*z:0;CX.setTransform(z,0,0,z,-cam.x*z+shk,-cam.y*z+shk*.6);
  const vx0=Math.floor(cam.x/TS)-1,vy0=Math.floor(cam.y/TS)-1,vx1=vx0+Math.ceil(innerWidth/cam.z/TS)+2,vy1=vy0+Math.ceil(innerHeight/cam.z/TS)+2;
  // só o pedaço visível de cada camada grande (desenhar o mapa inteiro custa caro no celular)
  const sx=clamp(vx0,0,G.W)*TS,sy=clamp(vy0,0,G.H)*TS,sw=Math.min(G.W*TS,(vx1+1)*TS)-sx,sh=Math.min(G.H*TS,(vy1+1)*TS)-sy,BL=c=>{if(sw>0&&sh>0)CX.drawImage(c,sx,sy,sw,sh,sx,sy,sw,sh)};
- if(cam.z>=1&&terrB)drawAnim(vx0,vy0,vx1,vy1);else{BL(terrC);BL(roadC);BL(ownC)}
+ if(terrB&&G.phase=='play'&&cam.z>=.6)drawAnim(vx0,vy0,vx1,vy1);else{BL(terrC);BL(roadC);BL(ownC)}// bem longe: mapa simples, sem construções
  if(G.phase=='play'){drawLife(vx0,vy0,vx1,vy1);if(cam.z>=1)drawVillageLife(vx0,vy0,vx1,vy1)}if(cam.z>=1)drawFauna(vx0,vy0,vx1,vy1);
  const bl=performance.now()%800<400;
- for(const c of G.C){const X=c.x*TS,Y=c.y*TS,col=G.K[c.k].col;
+ for(const c of G.C){if(c.x<vx0-1||c.y<vy0-1||c.x>vx1+1||c.y>vy1+1)continue;const X=c.x*TS,Y=c.y*TS,col=G.K[c.k].col;
   const gr=c.cap&&c.pop>=120,lift=gr?10:0;spr2(CX,gr?'construcoes/castelo_grande_32x32':c.cap?'construcoes/castelo_16x16':'construcoes/centro_vila_16x16',0,X+8,Y+15,col);
   CX.drawImage(IM['bandeiras/mastro_4x16'],X+11,Y-13-lift);CX.drawImage(flagCanvas(G.K[c.k].flag),X+14,Y-12-lift,12,8);
   if(c.sg){const fr=LIFE.t*9|0;spr2(CX,'efeitos/fogo_8x12_4f',fr,X+3,Y+13);spr2(CX,'efeitos/fogo_8x12_4f',fr+2,X+13,Y+8)}}
- const big=cam.z>=1;if(big&&G.phase=='play'){drawCaravans(vx0,vy0,vx1,vy1);drawWar(vx0,vy0,vx1,vy1)}
- for(const a of G.A){let X=a.x*TS,Y=a.y*TS;if(cityAt(a.x,a.y)){X+=6;Y+=6}
+ const big=cam.z>=1;if(big&&G.phase=='play')drawWar(vx0,vy0,vx1,vy1);// carroças/barcos de comércio não são mais desenhados
+ for(const a of G.A){if(a.x<vx0-1||a.y<vy0-1||a.x>vx1+1||a.y>vy1+1)continue;let X=a.x*TS,Y=a.y*TS;if(cityAt(a.x,a.y)){X+=6;Y+=6}
   const w=TER[MAP.t[a.y*G.W+a.x]].wa==1,col=G.K[a.k].col,only=Object.keys(a.u).every(u=>UN[u].civ);
   if(!big||w){if(w)spr2(CX,'unidades/barco_16x16_2f',LIFE.t*2|0,X+8,Y+15,col);else if(only)spr2(CX,'unidades/carroca_16x16',0,X+8,Y+15,col);else spr2(CX,'unidades/estandarte_andar_8x12_2f',a.path.length?LIFE.t*5|0:0,X+8,Y+15,col);if(a.f&&bl)spr2(CX,'efeitos/faisca_6x6_4f',LIFE.t*10|0,X+13,Y+6)}
   if(a.id==UI.army){CX.strokeStyle='#ffe040';CX.lineWidth=1;if(big&&!w){const[ax,ay]=anchor(a);CX.beginPath();CX.ellipse(ax,ay-2,13,9,0,0,7);CX.stroke()}else CX.strokeRect(X+1,Y+1,14,14);
@@ -846,11 +850,14 @@ function draw(){const dpr=DPR(),z=cam.z*dpr;CX.setTransform(1,0,0,1,0,0);CX.fill
   for(const c of G.C){const sx=(c.x*TS+8-cam.x)*z,sy=(c.y*TS+(c.b.muralha?26:20)-cam.y)*z;if(sx<-90||sy<-30||sx>CV.width+90||sy>CV.height+30)continue;
    const nm=c.n,ps=String(Math.floor(c.pop)),ok=fok(fnorm(nm),'p'),nw=ok?fwidth(fnorm(nm),'p')*fsc:(CX.font=`bold ${9*fsc}px Georgia`,CX.measureText(nm).width),pw=fwidth(ps,'p')*fsc;
    const ic=c.cap?11*fsc:0,fw=13*fsc,h=13*fsc,w=fw+ic+nw+4*fsc+pw+8*fsc,x0=Math.round(sx-w/2),y0=Math.round(sy-h*.8),base=y0+10*fsc;
-   const pl=IM['ui/placa_cidade_48x12'],q=4*fsc;CX.imageSmoothingEnabled=false;CX.drawImage(pl,0,0,4,12,x0,y0,q,h);CX.drawImage(pl,4,0,40,12,x0+q,y0,w-2*q,h);CX.drawImage(pl,44,0,4,12,x0+w-q,y0,q,h);
-   CX.fillStyle=G.K[c.k].col;CX.fillRect(x0+q,y0+h-2*fsc,w-2*q,fsc);
-   CX.drawImage(flagCanvas(G.K[c.k].flag),x0+4*fsc,y0+3*fsc,9*fsc,6*fsc);let X=x0+fw+fsc;
-   if(c.cap){CX.drawImage(IM['icones/estrela_capital_16x16'],X,y0+1.5*fsc,10*fsc,10*fsc);X+=ic}
-   fdraw(CX,nm,'p',X,base,c.cap?'#ffe27a':'#fbecc8',fsc);fdraw(CX,ps,'p',X+nw+4*fsc,base,'#c8b88a',fsc)}}
+   // placa pronta em cache (só refaz quando muda nome, população, dono ou tamanho)
+   const pk=nm+'|'+ps+'|'+c.k+'|'+c.cap+'|'+fsc+'|'+JSON.stringify(G.K[c.k].flag);let pc=PLC.get(c.id);
+   if(!pc||pc.k!=pk){const cv=document.createElement('canvas');cv.width=Math.ceil(w);cv.height=Math.ceil(h);const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
+    const pl=IM['ui/placa_cidade_48x12'],q=4*fsc;x.drawImage(pl,0,0,4,12,0,0,q,h);x.drawImage(pl,4,0,40,12,q,0,w-2*q,h);x.drawImage(pl,44,0,4,12,w-q,0,q,h);
+    x.fillStyle=G.K[c.k].col;x.fillRect(q,h-2*fsc,w-2*q,fsc);x.drawImage(flagCanvas(G.K[c.k].flag),4*fsc,3*fsc,9*fsc,6*fsc);let X=fw+fsc;
+    if(c.cap){x.drawImage(IM['icones/estrela_capital_16x16'],X,1.5*fsc,10*fsc,10*fsc);X+=ic}
+    x.textAlign='left';x.font=CX.font;fdraw(x,nm,'p',X,10*fsc,c.cap?'#ffe27a':'#fbecc8',fsc);fdraw(x,ps,'p',X+nw+4*fsc,10*fsc,'#c8b88a',fsc);pc={k:pk,c:cv};PLC.set(c.id,pc)}
+   CX.drawImage(pc.c,x0,y0)}}
  const nsc=Math.max(1,Math.round(dpr));CX.font=`bold ${Math.round(9*dpr)}px monospace`;
  for(const a of G.A){const o=cityAt(a.x,a.y)?6:0,sx=(a.x*TS+o+8-cam.x)*z,sy=(a.y*TS+o+16-cam.y)*z;if(sx<-20||sy<-20||sx>CV.width+20||sy>CV.height+20)continue;
   const n=Math.ceil(size(a)),r=(n>99?9:7)*dpr,bx=sx+5*dpr*cam.z,by=sy-18*dpr*Math.min(cam.z,2)/2;CX.fillStyle='#1a1008e8';CX.strokeStyle=G.K[a.k].col;CX.lineWidth=1.5*dpr;
@@ -945,7 +952,8 @@ function lifeUpdate(now){const dt=Math.min(.25,(now-(LIFE.last||now))/1000);LIFE
    for(const r in cnt)for(let j=0;j<cnt[r];j++){const v={c:c.id,r,x:c.x*TS+8,y:c.y*TS+10,ph:Math.random()*2,carry:null};pickTarget(v,c);keep.push(v)}}
   LIFE.vil=keep}
  if(!sp)return;const cm={};for(const c of G.C)cm[c.id]=c;
- for(const v of LIFE.vil){const c=cm[v.c];if(!c)continue;
+ const vw=LIFE.vw||[-1e9,-1e9,1e9,1e9];if(cam.z<1)return;// longe: aldeões não aparecem, nem andam
+ for(const v of LIFE.vil){const c=cm[v.c];if(!c)continue;if(v.x<vw[0]||v.y<vw[1]||v.x>vw[2]||v.y>vw[3])continue;// só anima quem está na tela
   if(v.st=='work'){v.t-=dt*sp;if(v.t<=0){v.st='back';v.carry=ROLE[v.r]?.[1]||null;v.tx=c.x*TS+4+Math.random()*8;v.ty=c.y*TS+8+Math.random()*6}continue}
   const dx=v.tx-v.x,dy=v.ty-v.y,d=Math.hypot(dx,dy),step=11*dt*(1+(sp-1)*.6);
   if(d<=step){v.x=v.tx;v.y=v.ty;if(v.st=='go'){v.st='work';{const S={madeireira:'trabalho/machado',pedreira:'trabalho/picareta',mina:'trabalho/mina',fazenda:'trabalho/enxada',build:Math.random()<.3?'trabalho/serrote':'trabalho/martelo',estaleiro:'trabalho/pesca',mercado:'trabalho/mercado'}[v.r];if(S&&cam.z>=1.6)mapSfx(S,v.x,v.y,.35,120)}v.t=1.5+Math.random()*(v.r=='idle'?1:3)}else{v.carry=null;pickTarget(v,c)}}
@@ -953,8 +961,8 @@ function lifeUpdate(now){const dt=Math.min(.25,(now-(LIFE.last||now))/1000);LIFE
 const LSP={casa:v=>`construcoes/casa_16x16_${1+v%3}`,fazenda:v=>`construcoes/fazenda_16x16_${1+v%2}`,madeireira:()=>'construcoes/madeireira_16x16',pedreira:()=>'construcoes/pedreira_16x16',
  mina:()=>'construcoes/mina_16x16',mercado:()=>'construcoes/comercio_16x16',estaleiro:()=>'construcoes/estaleiro_16x16',quartel:()=>'construcoes/quartel_16x16',obra:()=>'construcoes/obra_16x16'};
 const VSP={fazenda:'lavrador',estaleiro:'pescador',madeireira:'lenhador',pedreira:'canteiro',mina:'mineiro',mercado:'mercador',build:'construtor',idle:'aldeao'};
-function drawLife(vx0,vy0,vx1,vy1){lifeUpdate(performance.now());const cm={};for(const c of G.C)cm[c.id]=c;
- if(cam.z>=1&&terrB){drawVil(vx0,vy0,vx1,vy1,cm);return}// perto: construções já estão nos blocos prontos
+function drawLife(vx0,vy0,vx1,vy1){LIFE.vw=[vx0*TS-32,vy0*TS-32,vx1*TS+48,vy1*TS+48];lifeUpdate(performance.now());const cm={};for(const c of G.C)cm[c.id]=c;
+ if(terrB&&(cam.z>=.6||G.phase!='play')){if(cam.z>=1)drawVil(vx0,vy0,vx1,vy1,cm);return}if(cam.z<.6)return;// construções já estão nos blocos prontos// perto: construções já estão nos blocos prontos
  // fazendas primeiro (chão), depois o resto de cima para baixo
  const all=[];for(const id in LIFE.lay){const c=cm[id];if(!c)continue;for(const l of LIFE.lay[id].L)if(l.x>=vx0&&l.y>=vy0&&l.x<=vx1&&l.y<=vy1)all.push([l,c])}
  all.sort((a,b)=>(a[0].b!='fazenda')-(b[0].b!='fazenda')||a[0].y-b[0].y);
@@ -976,8 +984,8 @@ function slot(fm,i,n){const sp=6;
  const cols=fm=='coluna'?2:fm=='quadrado'?Math.ceil(Math.sqrt(n)):clamp(Math.ceil(n/3),4,8),r=Math.floor(i/cols),c=i%cols,rn=Math.min(cols,n-r*cols);
  return[-r*sp,(c-(rn-1)/2)*sp]}
 const anchor=a=>[a.x*TS+8+(cityAt(a.x,a.y)?4:0),a.y*TS+11];
-function warUpdate(dt,sp){const live={};
- for(const a of G.A){live[a.id]=1;const want=visList(a),key=want.join(),W=WAR.s[a.id]||(WAR.s[a.id]={list:[],key:'',f:0});
+function warUpdate(dt,sp,vx0,vy0,vx1,vy1){const live={};
+ for(const a of G.A){live[a.id]=1;if(a.x<vx0-3||a.y<vy0-3||a.x>vx1+3||a.y>vy1+3)continue;/* fora da tela: não anima */const want=visList(a),key=want.join(),W=WAR.s[a.id]||(WAR.s[a.id]={list:[],key:'',f:0});
   if(W.key!=key){const pool={};for(const s of W.list)(pool[s.t]=pool[s.t]||[]).push(s);const[ax,ay]=anchor(a),nl=[];
    for(const t of want){const s=pool[t]&&pool[t].pop()||{t,x:ax+Math.random()*6-3,y:ay+Math.random()*6-3,ph:Math.random()*2};nl.push(s)}
    for(const t in pool)for(const s of pool[t])if(W.f){mapSfx('combate/queda',s.x,s.y,.5,150);WAR.fx.push({k:'dead',x:s.x,y:s.y,col:G.K[a.k].col,t:5})}// quem sumiu em batalha cai
@@ -1005,7 +1013,7 @@ function drawSol(s,col,fl){const[n,w,h]=USP[s.t]||USP.espadachim,sz=`_${w}x${h}`
  const k=s.atk&&s.t!='colono'?`unidades/${n}_atacar${sz}_${s.t=='catapulta'?3:2}f`:s.mv?`unidades/${n}_andar${sz}_2f`:`unidades/${n}_parado${sz}`;
  spr2(CX,k,f,s.x,s.y+1,col,fl)}
 function drawWar(vx0,vy0,vx1,vy1){const now=performance.now(),dt=Math.min(.25,(now-(WAR.last||now))/1000);WAR.last=now;
- const sp=G.phase=='play'&&!NET.paused&&!G.over?Math.min(NET.speed||1,4):0;warUpdate(dt,sp);
+ const sp=G.phase=='play'&&!NET.paused&&!G.over?Math.min(NET.speed||1,4):0;warUpdate(dt,sp,vx0,vy0,vx1,vy1);
  for(const e of WAR.fx)if(e.k=='dead'){CX.globalAlpha=Math.min(1,e.t/2);CX.drawImage(IM['efeitos/sangue_4x4'],Math.round(e.x)-1,Math.round(e.y)-1);spr2(CX,'unidades/caido_8x8',0,e.x,e.y+2,e.col)}
  CX.globalAlpha=1;
  for(const a of G.A){if(a.x<vx0-2||a.y<vy0-2||a.x>vx1+2||a.y>vy1+2)continue;const W=WAR.s[a.id];if(!W||TER[MAP.t[a.y*G.W+a.x]].wa==1)continue;
@@ -1081,7 +1089,7 @@ function prepWorld(){const{W,H,t,f,rd}=MAP,N=W*H,at=(x,y)=>x<0||y<0||x>=W||y>=H?
    if(lk&&shore&&h%4==0)WL.dc[i].push(`vida_agua/nenufares_16x16_${1+(h>>>4)%2}`);
    if(lk&&shore&&h%5==1)WL.dc[i].push('vida_agua/juncos_8x16_4f');
    if(q==T.CO&&h%29==3)WL.dc[i].push('vida_agua/rocha_agua_16x16_4f')}
-  else if(q==T.PA&&h%3==0)WL.dc[i]=[`agua/pantano_agua_16x16_4f_${1+(h>>>3)%2}`].concat(h%2?['vida_agua/juncos_8x16_4f']:[]);
+  else if(q==T.PA&&h%9==0)WL.dc[i]=[`agua/pantano_agua_16x16_4f_${1+(h>>>3)%2}`].concat(h%4==1?['vida_agua/juncos_8x16_4f']:[]);
   if(f[i]==1)WL.tr[i]=q==T.PA?'decoracao/arvore_pantano_16x16':q==T.CL||q==T.FL&&(h>>>7)%5<2?'vida_terra/pinheiro_vento_16x16_4f':`vida_terra/arvore_vento_16x16_4f_${1+(h>>>3)%2}`}prepFauna()}
 // desenha o quadro fr das partes animadas de um quadrado (água, espuma, rio, enfeites de água)
 function rotDraw(x,im,fr,X,Y,r){x.save();x.translate(X+8,Y+8);x.rotate(r*Math.PI/2);x.drawImage(im,fr*16,0,16,16,-8,-8,16,16);x.restore()}
@@ -1106,7 +1114,7 @@ function updClear(){if(!WL.clr||!terrC)return;const W=G.W,H=G.H,n=new Uint8Array
  return ch}
 // camada em blocos de 8x8 quadrados: blocos com água guardam 4 quadros prontos; blocos só de terra, 1 (chão + árvores + estradas).
 // Por quadro de tela só se desenham ~20 imagens; blocos novos são montados aos poucos (limite de tempo) e os velhos descartados.
-const CK={m:new Map(),n:8,max:70,ver:0};
+const CK={m:new Map(),n:8,max:160,ver:0};
 function ckClear(hard){if(hard)CK.m.clear();else CK.ver++}// leve: blocos velhos continuam na tela até serem refeitos aos poucos
 function ckDirty(x0,y0,x1,y1){const N=CK.n;for(let cy=Math.floor(y0/N);cy<=Math.floor(y1/N);cy++)for(let cx=Math.floor(x0/N);cx<=Math.floor(x1/N);cx++){const e=CK.m.get(cy*1000+cx);if(e)e.d=(e.d||0)+1}}
 // o bloco tem algo animado (água, espuma, rio)? senão basta 1 quadro
@@ -1123,9 +1131,10 @@ function ckBuild(cx,cy,fr){const N=CK.n,S=N*TS,W=G.W,H=G.H,c=document.createElem
 function drawAnim(vx0,vy0,vx1,vy1){const N=CK.n,S=N*TS,now=performance.now(),fr=(now/240|0)%4,t0=now;
  const c0=Math.max(0,Math.floor(vx0/N)),r0=Math.max(0,Math.floor(vy0/N)),c1=Math.min(Math.ceil(G.W/N)-1,Math.floor(vx1/N)),r1=Math.min(Math.ceil(G.H/N)-1,Math.floor(vy1/N));
  for(let cy=r0;cy<=r1;cy++)for(let cx=c0;cx<=c1;cx++){const key=cy*1000+cx;let e=CK.m.get(key);if(!e){e={f:[],fv:[],d:0};CK.m.set(key,e)}e.u=now;
-  if(e.an===undefined)e.an=ckAnim(cx,cy);const f=e.an?fr:0,v=CK.ver+':'+e.d;
-  if(e.fv[f]!==v&&(!e.f[f]||performance.now()-t0<3)){e.f[f]=ckBuild(cx,cy,f);e.fv[f]=v}
-  const im=e.f[f]||e.f.find(Boolean);if(im)CX.drawImage(im,cx*S,cy*S)}
+  if(e.an===undefined)e.an=ckAnim(cx,cy);const f=e.an&&cam.z>=1?fr:0,v=CK.ver+':'+e.d;// longe: sem animação (1 quadro)
+  if(e.fv[f]!==v&&performance.now()-t0<3){e.f[f]=ckBuild(cx,cy,f);e.fv[f]=v}// no máximo ~3 ms montando blocos por quadro
+  const im=e.f[f]||e.f.find(Boolean);if(im)CX.drawImage(im,cx*S,cy*S);
+  else{const w=Math.min(S,G.W*TS-cx*S),h=Math.min(S,G.H*TS-cy*S);for(const L of[terrC,roadC,ownC])if(L)CX.drawImage(L,cx*S,cy*S,w,h,cx*S,cy*S,w,h)}}// ainda não montado: mostra o mapa simples
  const mx=Math.max(CK.max,((c1-c0+1)*(r1-r0+1)*1.5)|0);if(CK.m.size>mx){const a=[...CK.m.entries()].sort((p,q)=>p[1].u-q[1].u);for(let j=0;j<a.length-mx;j++)CK.m.delete(a[j][0])}}
 // pontes nas estradas que cruzam rios: madeira (tecnologia Pontes) e pedra quando o dono do território tem Ruas
 function drawBridges(x){const W=G.W;for(const i of G.roads){if(MAP.t[i]!=T.RV)continue;const tx=i%W,ty=i/W|0,h=(tx>0&&ROAD[i-1])||(tx<W-1&&ROAD[i+1]),v=(ty>0&&ROAD[i-W])||(ty<G.H-1&&ROAD[i+W]);
@@ -1333,7 +1342,7 @@ function renderTop(){const k=myK();if(!k)return;const y=Math.floor(G.day/360)+1,
   `<span class=chips>${RES.map(r=>{const v=k.inc[r]||0;return`<span class=chip title="${r}: ${fm(k.st[r])} (${v>=0?'+':''}${v.toFixed(1)}/dia)">${RI[r]} ${ftxt(fm(k.st[r]),'p','#fbecc8',2)}<i class=${v>=0?'up':'dn'}>${v>=0?'+':''}${fm(v)}</i></span>`}).join('')}</span>`;
  const sp=NET.mode!='client'&&G.phase=='play'?`<span class=spd>${[[0,icon('icones/pausar_16x16',14)],[1,ftxt('1×','p','#fbecc8',2)],[2,ftxt('2×','p','#fbecc8',2)],[4,ftxt('4×','p','#fbecc8',2)]].filter(([s])=>NET.mode=='solo'||s<2).map(([s,l])=>`<button data-sp="${s}" class="${(NET.paused?0:NET.speed)==s?'on':''}">${l}</button>`).join('')}</span>`:'';
  const h=`<span class=kname>${flagImg(k.flag,16)} ${ftxt(k.name,'p','#fbecc8',2)}</span>${chips}${G.phase=='play'?`<span class=date>${icon('icones/dia_16x16',15)} ${ftxt(`Ano ${y} · dia ${d}`,'p','#fbecc8',2)}${NET.paused?' '+icon('icones/pausar_16x16',14):''}</span>`:''}${sp}`;
- const el=$('#top');if(el._h!==h){el.innerHTML=h;el._h=h}}
+ const el=$('#top');if(el._h!==h){el._h=h;const t=document.createElement('div');t.innerHTML=h;morphKids(el,t)}}// troca só o que mudou
 function renderInfo(){const el=$('#info');let h='';
  if(G.phase=='place'){const k=myK();
   if(k.pos)h=`<b>✅ Terras escolhidas!</b><br><small>Aguardando os outros jogadores escolherem...</small>`;
