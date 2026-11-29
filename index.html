@@ -1310,7 +1310,8 @@ function renderInfo(){const el=$('#info');let h='';
   else if(UI.sel){const[x,y]=UI.sel,i=y*G.W+x,t=TER[MAP.t[i]],o=OWN[i],c=cityAt(x,y),fe=MAP.f[i];
    h=`<b>${t.n}</b>${fe?fe==1?' · 🌲 árvores':' · 🪨 rochas':''}${o>=0?` · ${KN(G.K[o])}`:''}<br><small>${t.d}</small>`+(c?`<br>${NV(`🏘 ${c.n} (${Math.floor(c.pop)})`,'cidade',c.id,'sm')}${c.k==NET.me?`<button class=sm data-act="cgo:${c.id}:construir">🔨 Construir</button><button class=sm data-act="cgo:${c.id}:treinar">⚔ Treinar</button>`:`<button class=sm data-act="cgo:${c.id}:atacar">⚔ Atacar</button>`}`:'')+`<button class=sm data-act="desel:">✕</button>`}}
  h=emo2ic(h);if(el._h!==h){el.innerHTML=h;el._h=h}el.hidden=!h}
-function toast(t,me){if(UI.lt==t&&performance.now()-UI.ltt<5000)return;sndMsg(t,me);UI.lt=t;UI.ltt=performance.now();const d=document.createElement('div');d.className='toast'+(me?' me':'');d.innerHTML=emo2ic(t);$('#toasts').appendChild(d);setTimeout(()=>d.remove(),4500);while($('#toasts').children.length>3)$('#toasts').firstChild.remove()}
+function toast(t,me){const now=performance.now();let tm=UI.tm=UI.tm||{};if(Object.keys(tm).length>200)tm=UI.tm={};if(now-(tm[t]||-1e9)<5000)return;tm[t]=now;sndMsg(t,me);// mesma mensagem não repete por 5 s
+ const d=document.createElement('div');d.className='toast'+(me?' me':'');d.innerHTML=emo2ic(t);$('#toasts').appendChild(d);setTimeout(()=>d.remove(),4500);while($('#toasts').children.length>3)$('#toasts').firstChild.remove()}
 function onTap(x,y){if(!G||x<0||y<0||x>=G.W||y>=G.H)return;
  if(G.phase=='place'){UI.sel=[x,y];renderInfo();return}
  const mine=armiesAt(x,y).filter(a=>a.k==NET.me),sel=UI.army&&G.A.find(a=>a.id==UI.army&&a.k==NET.me);
@@ -1383,12 +1384,15 @@ function startGame(players,n,W,H){if(NET.mode!='solo')NET.speed=1;// multiplayer
 function enterGame(){NET.started=1;if(NET.mode=='client')computeOwner();$('#menu').hidden=true;$('#game').hidden=false;resize();buildTerrain();
  $('#mini').style.aspectRatio=G.W+'/'+G.H;(function loop(n){// ~30 quadros/s parado; 60 enquanto a câmera se move
   const ck=cam.x+','+cam.y+','+cam.z,mv=ck!=loop.ck;loop.ck=ck;if(mv||!loop.lt||n-loop.lt>30){loop.lt=n;draw()}requestAnimationFrame(loop)})(0);setInterval(drawMini,250);setInterval(uiRefresh,500);uiRefresh()}
-function snap(){const s={t:'snap',day:G.day,phase:G.phase,K:G.K,C:G.C,A:G.A,rel:G.rel,emb:G.emb,wd:G.wd,pna:G.pna,offers:G.offers,log:G.log,rv:G.rv,ov:G.ov,over:G.over,nid:G.nid,sp:NET.speed,pz:NET.paused};
- if(G.rv!=NET.lastRv){s.roads=G.roads;NET.lastRv=G.rv}return enc(s)}
+function snap(){const lk=G.log.length+'|'+JSON.stringify(G.log[G.log.length-1]||0);const s={t:'snap',day:G.day,phase:G.phase,K:G.K,C:G.C,A:G.A,rel:G.rel,emb:G.emb,wd:G.wd,pna:G.pna,offers:G.offers,rv:G.rv,ov:G.ov,over:G.over,nid:G.nid,sp:NET.speed,pz:NET.paused};
+ if(lk!=NET.lastLog||G.day%20==0){s.log=G.log;NET.lastLog=lk}// crônica só quando muda (e a cada 20 dias para quem entrou depois)
+ if(G.rv!=NET.lastRv||G.day%20==0){s.roads=G.roads;NET.lastRv=G.rv}return encS(s)}
+// números com 2 casas decimais: o pacote fica ~40% menor
+const encS=o=>JSON.stringify(o,(k,v)=>typeof v=='number'&&!Number.isInteger(v)?Math.round(v*100)/100:v);
 function hostLoop(){setInterval(()=>{
  if(G.phase=='place')checkStart();
  else if(!NET.paused&&!G.over){NET.acc+=100*NET.speed;while(NET.acc>=DAY_MS){NET.acc-=DAY_MS;tick()}}
- if(NET.mode=='host'&&performance.now()-NET.lastB>250){NET.lastB=performance.now();const s=snap();for(const c of NET.conns)if(c.open)c.send(s)}},100)}
+ if(NET.mode=='host'&&performance.now()-NET.lastB>350){NET.lastB=performance.now();const s=snap();for(const c of NET.conns)if(c.open)c.send(s)}},100)}
 function leaveMulti(){if(NET.peer)NET.peer.destroy();Object.assign(NET,{mode:'solo',peer:null,conns:[],host:null,lobby:[]});$('#lobby').hidden=true;$('#mpChoose').hidden=false;screen('Main')}
 const plist=l=>`<div style="text-align:left">${l.map((p,i)=>`<div>${flagImg(p.flag,18)} <b>${p.name}</b> <small>· capital ${p.cap}</small>${i?'':' 👑'}</div>`).join('')}</div>`;
 const pub=()=>NET.lobby.map(({name,cap,flag})=>({name,cap,flag}));
@@ -1408,25 +1412,35 @@ function hostRoom(tries=0){if(noPeer())return;
  p.on('open',()=>{mmsg('');$('#lobby').hidden=false;hostLobby()});
  p.on('error',e=>{if(e.type=='unavailable-id'&&tries<5){p.destroy();hostRoom(tries+1)}else mmsg('Erro de rede: '+e.type)});
  p.on('connection',conn=>{conn.on('data',d=>{d=dec(d);
+  if(d.t=='join'&&NET.started&&G){// volta de quem caiu: mesmo nome de reino → retoma o reino
+   const nm=clean(d.name,22),k=G.K.find(k=>(k.dc||NET.conns.some(c=>c.kid==k.id&&c!=conn))&&k.name==nm);
+   if(k)for(const o of NET.conns)if(o.kid==k.id&&o!=conn){o.kid=null;try{o.close()}catch(e){}}// a conexão antiga (celular que caiu sem avisar) é trocada pela nova
+  if(!k)return conn.send(enc({t:'full',m:'A partida já começou. Para voltar ao seu reino, entre com o mesmo nome de reino que você usava.'}));
+   conn.kid=k.id;k.ai=false;k.dc=0;if(!NET.conns.includes(conn))NET.conns.push(conn);NET.lastRv=-1;NET.lastLog='';
+   conn.send(enc({t:'start',seed:G.seed,W:G.W,H:G.H,me:k.id,re:1}));log(`🔌 ${k.name} voltou ao jogo.`);sfx('partida/jogador_entrou');return}
   if(d.t=='join'){if(NET.started||NET.lobby.length>=6)return conn.send(enc({t:'full'}));
    const used=NET.lobby.map(p=>p.flag).filter(f=>typeof f=='number');let f=normFlag(d.flag);if(typeof f=='number'&&used.includes(f)){f=FLAGS.findIndex((_,i)=>!used.includes(i));conn.send(enc({t:'flag',f}))}
    const e={name:clean(d.name,22)||'Reino',cap:clean(d.cap,18)||'Capital',flag:f,conn};NET.conns.push(conn);NET.lobby.push(e);hostLobby();sfx('partida/jogador_entrou');
    NET.conns.forEach(c=>c.send(enc({t:'lobby',l:pub()})))}
   else if(d.t=='cmd'&&conn.kid!=null)applyCmd(conn.kid,d.c)});
-  conn.on('close',()=>{if(conn.kid!=null&&G){G.K[conn.kid].ai=true;log(`🔌 ${G.K[conn.kid].name} desconectou; um bot assumiu o reino.`)}
+  conn.on('close',()=>{if(conn.kid!=null&&G){const k=G.K[conn.kid];if(k.ai&&k.dc)return;k.ai=true;k.dc=1;log(`🔌 ${k.name} desconectou; um bot cuida do reino até ele voltar (entrar de novo com o código ${NET.code} e o mesmo nome).`)}
    else{const i=NET.conns.indexOf(conn);if(i>=0){NET.conns.splice(i,1);NET.lobby.splice(i+1,1);if(!NET.started){hostLobby();NET.conns.forEach(c=>c.send(enc({t:'lobby',l:pub()})))}}}})})}
 function joinRoom(){if(noPeer())return;const code=$('#mCode').value.trim().toUpperCase();if(!/^[A-Z]{4}$/.test(code))return mmsg('Digite o código de 4 letras.');
  NET.mode='client';NET.code=code;mmsg('Conectando...');$('#mpChoose').hidden=true;const p=NET.peer=new Peer();
  p.on('error',e=>{mmsg(e.type=='peer-unavailable'?'Sala não encontrada. Confira o código.':'Erro de rede: '+e.type);if(!NET.started){$('#mpChoose').hidden=false;NET.mode='solo'}});
- p.on('open',()=>{const c=NET.host=p.connect(PFX+code,{reliable:true});
-  c.on('open',()=>{c.send(enc({t:'join',...mySetup()}));mmsg('Conectado! Aguardando o anfitrião iniciar...')});
-  c.on('close',()=>{if(NET.started)toast('🔌 Conexão com o anfitrião perdida.')});
+ const link=()=>{const c=NET.host=p.connect(PFX+code,{reliable:true});c._t=performance.now();c.on('error',()=>c._dead=1);
+  c.on('open',()=>{c.send(enc({t:'join',...mySetup(),name:NET.started&&myK()?myK().name:mySetup().name}));if(!NET.started)mmsg('Conectado! Aguardando o anfitrião iniciar...')});
+  c.on('close',()=>{c._dead=1;if(!NET.started||NET.host!=c)return;toast('🔌 Conexão com o anfitrião perdida. Tentando reconectar...');
+   c._dead=1;const re=()=>{const h=NET.host;if(h!=c&&h.open)return;if(h!=c&&!h._dead&&performance.now()-h._t<9000)return setTimeout(re,2000);if(p.disconnected)try{p.reconnect()}catch(e){}link();setTimeout(re,5000)};setTimeout(re,1500)});
   c.on('data',d=>{d=dec(d);
-   if(d.t=='full'){mmsg('Sala cheia ou partida já iniciada.');$('#mpChoose').hidden=false}
+   if(d.t=='full'&&NET.started){c._dead=1;toast('Não foi possível retomar o reino.');return}
+   if(d.t=='full'){mmsg(d.m||'Sala cheia ou partida já iniciada.');$('#mpChoose').hidden=false}
    else if(d.t=='flag'){NET.flag=d.f;renderFlags();mmsg('Sua bandeira já estava em uso — você recebeu outra. Aguardando o anfitrião...')}
    else if(d.t=='lobby'){sfx('partida/jogador_entrou');$('#lobby').hidden=false;$('#lobby').innerHTML=`<small>Sala</small><div class=plate>${code}</div><b>Jogadores</b>${plist(d.l)}`}
+   else if(d.t=='start'&&d.re&&G&&G.seed==d.seed){NET.me=d.me;toast('🔌 Reconectado!')}
    else if(d.t=='start'){NET.me=d.me;MAP=genMap(d.seed,d.W,d.H);G={seed:d.seed,W:d.W,H:d.H,day:0,phase:'place',K:[],C:[],A:[],rel:[],emb:[],wd:{},pna:{},offers:[],log:[],roads:[],rv:-1,ov:-1};initDerived()}
-   else if(d.t=='snap'&&G){const first=!G.K.length;NET.speed=d.sp;NET.paused=d.pz;delete d.sp;delete d.pz;Object.assign(G,d);if(first)enterGame()}})})}
+   else if(d.t=='snap'&&G){const first=!G.K.length;NET.speed=d.sp;NET.paused=d.pz;delete d.sp;delete d.pz;Object.assign(G,d);if(first)enterGame()}})};
+ p.on('open',()=>{if(!NET.host)link()})}
 window.addEventListener('load',()=>loadGfx(()=>{for(const r of RES)RI[r]=icon(`icones/${r}_16x16`,16);initFonts();
  $('.title').innerHTML=`<img src="${IMU['ui/logo_langu_160x40']}" alt="Langú">`;$('.title').classList.add('logo');
  document.querySelectorAll('[data-ic]').forEach(b=>{b.innerHTML=icon(`icones/${b.dataset.ic}_16x16`,18)+(b.textContent.trim()?' '+b.textContent.trim():'')});
