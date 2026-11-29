@@ -834,9 +834,9 @@ function draw(){const dpr=devicePixelRatio||1,z=cam.z*dpr;CX.setTransform(1,0,0,
   const me=G.K[NET.me];if(UI.sel&&!me.pos&&!placeErr(NET.me,UI.sel[0],UI.sel[1])){const X=UI.sel[0]*TS+8,Y=UI.sel[1]*TS+8;CX.globalAlpha=.6+.3*Math.sin(performance.now()/200);
    CX.drawImage(S('castle'),X-8,Y-10,16,16);CX.drawImage(flagCanvas(me.flag,2),X+6,Y-19,12,8);CX.globalAlpha=1}}
  if(UI.sel){CX.globalAlpha=.75+.25*Math.sin(performance.now()/220);CX.drawImage(IM['efeitos/selecao_16x16'],UI.sel[0]*TS,UI.sel[1]*TS);CX.globalAlpha=1}
+ drawClouds();// nuvens no mundo (andam com o mapa)
  CX.setTransform(1,0,0,1,0,0);CX.textAlign='center';
  if(G.phase=='place'){const sc=Math.max(1,Math.round(dpr*1.5));for(const k of G.K)if(k.pos)fdraw(CX,k.name,'p',(k.pos[0]*TS+8-cam.x)*z,(k.pos[1]*TS+24-cam.y)*z,'#fff',sc,'center')}
- drawClouds();
  if(cam.z>=1){CX.font=`bold ${Math.round(10*dpr)}px monospace`;
   const fsc=Math.max(1,Math.round(dpr*(cam.z>=2.5?2:1.5)));
   for(const c of G.C){const sx=(c.x*TS+8-cam.x)*z,sy=(c.y*TS+(c.b.muralha?26:20)-cam.y)*z;if(sx<-90||sy<-30||sx>CV.width+90||sy>CV.height+30)continue;
