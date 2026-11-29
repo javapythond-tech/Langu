@@ -586,7 +586,7 @@ function armyStep(){
  for(const a of G.A){if(a.path.length||isCiv(a))continue;const ct=cityAt(a.x,a.y);if(ct&&atWar(a.k,ct.k))continue;// sitiando: não abandona o cerco
   let best=null,bd=4;
   for(const e of G.A)if(atWar(a.k,e.k)){const d=Math.max(Math.abs(e.x-a.x),Math.abs(e.y-a.y));if(d>0&&d<bd){bd=d;best=e}}
-  if(best){const p=astar(a.x,a.y,best.x,best.y,mc(a.k),400);if(p&&p.length<=6){a.path=p;a.pr=0}}}
+  if(best&&!(a.nt>G.day)){const p=astar(a.x,a.y,best.x,best.y,mc(a.k),400);if(p&&p.length<=6){a.path=p;a.pr=0}else a.nt=G.day+5}}// sem caminho curto: só tenta de novo em 5 dias
  const arr=[];for(const a of G.A){if(!a.path.length)continue;const K=G.K[a.k],cost=mc(a.k);let sp=9;for(const u in a.u)sp=Math.min(sp,UN[u].sp);
   a.pr+=sp*(K.tech.cavalos?1.25:1)*(K.tech.trilhas?1.1:1)*((FORM[a.fm]||FORM.linha).sp);const civ=isCiv(a);
   while(a.path.length){if(!civ&&G.A.some(b=>atWar(a.k,b.k)&&dist(a,b)<=1)){a.path=[];break}// encostou no inimigo: para e luta
@@ -602,10 +602,10 @@ function armyStep(){
    const sa=str(a,a.y*G.W+a.x,1),sb=str(b,b.y*G.W+b.x,1);if(sa>0){hurt(b,sa*.2);a.f=1;a.foe=b.id}if(sb>0){hurt(a,sb*.2);b.f=1;b.foe=a.id}
    if(size(a)<.3||size(b)<.3){const w=size(a)<.3?b:a,l=w==a?b:a;log(`🏹 ${G.K[w.k].name} destruiu um exército de ${G.K[l.k].name} à distância`)}}}
  G.A=G.A.filter(a=>size(a)>=.3);
- for(const a of G.A){if(a.goal&&a.x==a.goal[0]&&a.y==a.goal[1]){a.goal=null;const ct=cityAt(a.x,a.y);
+ for(const a of G.A){if(a.goal&&a.x==a.goal[0]&&a.y==a.goal[1]){a.goal=null;a.rpn=0;const ct=cityAt(a.x,a.y);
    if(ct&&ct.k!=a.k&&!atWar(a.k,ct.k)&&!isCiv(a)&&!G.K[a.k].ai)msg(a.k,`Seu exército chegou a ${ct.n}, mas você não está em guerra com ${G.K[ct.k].name}. Declare guerra para sitiar.`);
    else if(ct&&atWar(a.k,ct.k)&&!G.K[a.k].ai)msg(a.k,`⚔ Cerco a ${ct.n} começou: cerca de ${siegeDays(ct,siegePow(a))} dias para tomar.`)}
-  if(a.goal&&!a.path.length&&!a.f&&!G.A.some(b=>atWar(a.k,b.k)&&dist(a,b)<=1)){const p=astar(a.x,a.y,a.goal[0],a.goal[1],mc(a.k));if(p)a.path=p;else a.goal=null}}}
+  if(a.goal&&!a.path.length&&!a.f&&!G.A.some(b=>atWar(a.k,b.k)&&dist(a,b)<=1)){if(a.rp>G.day)continue;a.rpn=Math.min(8,(a.rpn||0)+1);a.rp=G.day+a.rpn-1;const p=astar(a.x,a.y,a.goal[0],a.goal[1],mc(a.k),12000);if(p&&p.length)a.path=p;else a.goal=null}}}// se o caminho vive sendo interrompido, espera cada vez mais para recalcular
 function sieges(){
  for(const c of [...G.C]){const L=armiesAt(c.x,c.y),M=defMax(c);
   const att=L.filter(a=>atWar(a.k,c.k)&&!isCiv(a)),dfn=L.some(a=>a.k==c.k||G.rel[a.k][c.k]==2);
@@ -652,7 +652,7 @@ function applyCmd(kid,c){const k=G.K[kid];if(!k||!k.alive||G.over)return;const s
   if(city.pop-U.p*n<10)return msg(kid,'População insuficiente');spend(k,U.c,n,'Recrutamento');city.pop-=U.p*n;
   const a=G.A.find(a=>a.k==kid&&a.x==city.x&&a.y==city.y&&!a.path.length&&!!a.u.colono==!!U.civ);
   if(a)a.u[c.u]=(a.u[c.u]||0)+n;else newArmy(kid,city.x,city.y,{[c.u]:n});if(!k.ai)msg(kid,`${n} ${U.n} treinado(s) em ${city.n}`);break}
- case'move':{if(!army)return;army.auto=0;const p=astar(army.x,army.y,c.x|0,c.y|0,mc(kid));if(!p)return msg(kid,'Caminho impossível');army.path=p;army.pr=0;army.goal=[c.x|0,c.y|0];break}
+ case'move':{if(!army)return;army.auto=0;army.rpn=0;army.rp=0;const p=astar(army.x,army.y,c.x|0,c.y|0,mc(kid));if(!p)return msg(kid,'Caminho impossível');army.path=p;army.pr=0;army.goal=[c.x|0,c.y|0];break}
  case'stance':case'fmt':if(army&&FORM[c.f])army.fm=c.f;break;
  case'form':{if(!army)return;const pool=G.A.filter(o=>o.k==kid&&o.x==army.x&&o.y==army.y&&!o.path.length&&!isCiv(o));if(!pool.includes(army))pool.unshift(army);
   const tot={};for(const o of pool)for(const t in o.u)tot[t]=(tot[t]||0)+o.u[t];
@@ -818,7 +818,7 @@ function buildMini(){const{W,H,t}=MAP,c=document.createElement('canvas');c.width
 function buildMiniOwn(){const W=G.W,H=G.H,c=miniOwn||document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),id=x.createImageData(W,H);
  for(let i=0;i<W*H;i++){const o=OWN[i];if(o<0)continue;const[r,g,b]=hex(G.K[o].col);id.data[i*4]=r;id.data[i*4+1]=g;id.data[i*4+2]=b;id.data[i*4+3]=OWN[i-1]!=o||OWN[i+1]!=o||OWN[i-W]!=o||OWN[i+W]!=o?230:110}
  x.putImageData(id,0,0);miniOwn=c}
-function drawMini(){const m=$('#mini');if(!m||m.hidden||!miniBase||!G.K.length)return;const d=devicePixelRatio||1,cw=m.clientWidth*d,ch=m.clientHeight*d;if(m.width!=cw){m.width=cw;m.height=ch}
+function drawMini(){const m=$('#mini');if(!m||m.hidden||!miniBase||!G.K.length)return;const mk2=G.day+'|'+(NET.sn||0)+'|'+G.ov+'|'+(cam.x|0)+'|'+(cam.y|0)+'|'+cam.z+'|'+m.clientWidth+'|'+G.phase;if(mk2===drawMini.k)return;drawMini.k=mk2;// nada mudou: não redesenhaconst d=devicePixelRatio||1,cw=m.clientWidth*d,ch=m.clientHeight*d;if(m.width!=cw){m.width=cw;m.height=ch}
  const x=m.getContext('2d'),s=cw/G.W;x.imageSmoothingEnabled=false;x.drawImage(miniBase,0,0,cw,ch);if(miniOwn)x.drawImage(miniOwn,0,0,cw,ch);
  for(const a of G.A)if(atWar(NET.me,a.k)){x.fillStyle='#ff3b2f';x.fillRect(a.x*s-s,a.y*s-s,s*3,s*3)}
  for(const c of G.C){const r=(c.cap?2.2:1.5)*s;x.fillStyle='#1a1008';x.fillRect(c.x*s-r-d,c.y*s-r-d,2*r+2*d,2*r+2*d);x.fillStyle=c.cap?'#ffe27a':'#f3e6c6';x.fillRect(c.x*s-r,c.y*s-r,2*r,2*r)}
@@ -829,7 +829,7 @@ function drawRoads(){roadC=roadC||mk();touchC(roadC);const x=roadC.getContext('2
   for(const i of G.roads){const tx=i%W,ty=i/W|0;for(let d=0;d<8;d++){const X=tx+DX[d],Y=ty+DY[d];if(X<0||Y<0||X>=W||Y>=G.H)continue;const j=Y*W+X;
    if(j>i&&ROAD[j]){x.moveTo(tx*TS+8,ty*TS+8);x.lineTo(X*TS+8,Y*TS+8)}}}x.stroke()}drawBridges(x)}
 
-const PLC=new Map(),BDG=new Map();// placas das cidades e selos dos exércitos
+const PLC=new Map(),BDG=new Map(),FK=[];let FKs='';// placas das cidades e selos dos exércitos
 // compara com a versão anterior e marca só os blocos que mudaram
 function drawCity(x,c){const X=c.x*TS,Y=c.y*TS,col=G.K[c.k].col,gr=c.cap&&c.pop>=120,lift=gr?10:0;
  spr2(x,gr?'construcoes/castelo_grande_32x32':c.cap?'construcoes/castelo_16x16':'construcoes/centro_vila_16x16',0,X+8,Y+15,col);
@@ -841,6 +841,7 @@ function draw(){const dpr=DPR(),z=cam.z*dpr;CX.setTransform(1,0,0,1,0,0);CX.fill
  if(RS.ov!=G.ov){if(NET.mode=='client')computeOwner();RS.ov=G.ov;const ch=dirtyDiff('own',OWN,1);if(!ch||ch.length>1500||!ownC)drawOwn();else{drawOwnTiles(ch);buildMiniOwn()}}// fronteira: só redesenha os quadrados que mudaram// só os blocos onde a fronteira mudou
  const nru=G.K.reduce((a,k)=>a+(k.tech&&k.tech.ruas?1:0),0);if(RS.rv!=G.rv){initDerived();drawRoads();RS.rv=G.rv;dirtyDiff('road',ROAD,1)}
  if(RS.ru!=nru){if(RS.ru!==undefined){drawRoads();ckClear()}RS.ru=nru}
+ {const st=G.day+'|'+(NET.sn||0)+'|'+G.K.length;if(st!==FKs){FKs=st;G.K.forEach((k,i)=>FK[i]=JSON.stringify(k.flag)+k.col)}}
  CX.imageSmoothingEnabled=false;const shk=(WAR.shake||0)>0?(Math.random()-.5)*2*WAR.shake*z:0;CX.setTransform(z,0,0,z,-cam.x*z+shk,-cam.y*z+shk*.6);
  const vx0=Math.floor(cam.x/TS)-1,vy0=Math.floor(cam.y/TS)-1,vx1=vx0+Math.ceil(innerWidth/cam.z/TS)+2,vy1=vy0+Math.ceil(innerHeight/cam.z/TS)+2;
  // só o pedaço visível de cada camada grande (desenhar o mapa inteiro custa caro no celular)
@@ -869,15 +870,15 @@ function draw(){const dpr=DPR(),z=cam.z*dpr;CX.setTransform(1,0,0,1,0,0);CX.fill
  if(cam.z>=1){CX.font=`bold ${Math.round(10*dpr)}px monospace`;
   const fsc=Math.max(1,Math.round(dpr*(cam.z>=2.5?2:1.5)));
   for(const c of G.C){const sx=(c.x*TS+8-cam.x)*z,sy=(c.y*TS+(c.b.muralha?26:20)-cam.y)*z;if(sx<-90||sy<-30||sx>CV.width+90||sy>CV.height+30)continue;
-   const nm=c.n,ps=String(Math.floor(c.pop)),ok=fok(fnorm(nm),'p'),nw=ok?fwidth(fnorm(nm),'p')*fsc:(CX.font=`bold ${9*fsc}px Georgia`,CX.measureText(nm).width),pw=fwidth(ps,'p')*fsc;
-   const ic=c.cap?11*fsc:0,fw=13*fsc,h=13*fsc,w=fw+ic+nw+4*fsc+pw+8*fsc,x0=Math.round(sx-w/2),y0=Math.round(sy-h*.8),base=y0+10*fsc;
-   // placa pronta em cache (só refaz quando muda nome, população, dono ou tamanho)
-   const pk=nm+'|'+ps+'|'+c.k+'|'+c.cap+'|'+fsc+'|'+JSON.stringify(G.K[c.k].flag);let pc=PLC.get(c.id);
-   if(!pc||pc.k!=pk){const cv=document.createElement('canvas');cv.width=Math.ceil(w);cv.height=Math.ceil(h);const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
+   // placa pronta em cache: a chave é barata; medidas e desenho só quando muda nome, população, dono, bandeira ou tamanho
+   const nm=c.n,ps=String(Math.floor(c.pop)),pk=nm+'|'+ps+'|'+c.k+'|'+c.cap+'|'+fsc+'|'+FK[c.k];let pc=PLC.get(c.id);
+   if(!pc||pc.k!=pk){const ok=fok(fnorm(nm),'p'),nw=ok?fwidth(fnorm(nm),'p')*fsc:(CX.font=`bold ${9*fsc}px Georgia`,CX.measureText(nm).width),pw=fwidth(ps,'p')*fsc;
+    const ic=c.cap?11*fsc:0,fw=13*fsc,h=13*fsc,w=fw+ic+nw+4*fsc+pw+8*fsc;const cv=document.createElement('canvas');cv.width=Math.ceil(w);cv.height=Math.ceil(h);const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
     const pl=IM['ui/placa_cidade_48x12'],q=4*fsc;x.drawImage(pl,0,0,4,12,0,0,q,h);x.drawImage(pl,4,0,40,12,q,0,w-2*q,h);x.drawImage(pl,44,0,4,12,w-q,0,q,h);
     x.fillStyle=G.K[c.k].col;x.fillRect(q,h-2*fsc,w-2*q,fsc);x.drawImage(flagCanvas(G.K[c.k].flag),4*fsc,3*fsc,9*fsc,6*fsc);let X=fw+fsc;
     if(c.cap){x.drawImage(IM['icones/estrela_capital_16x16'],X,1.5*fsc,10*fsc,10*fsc);X+=ic}
-    x.textAlign='left';x.font=CX.font;fdraw(x,nm,'p',X,10*fsc,c.cap?'#ffe27a':'#fbecc8',fsc);fdraw(x,ps,'p',X+nw+4*fsc,10*fsc,'#c8b88a',fsc);pc={k:pk,c:cv};PLC.set(c.id,pc)}
+    x.textAlign='left';x.font=CX.font;fdraw(x,nm,'p',X,10*fsc,c.cap?'#ffe27a':'#fbecc8',fsc);fdraw(x,ps,'p',X+nw+4*fsc,10*fsc,'#c8b88a',fsc);pc={k:pk,c:cv,w,h};PLC.set(c.id,pc)}
+   const x0=Math.round(sx-pc.w/2),y0=Math.round(sy-pc.h*.8);
    CX.drawImage(pc.c,x0,y0)}}
  const nsc=Math.max(1,Math.round(dpr));CX.font=`bold ${Math.round(9*dpr)}px monospace`;
  for(const a of G.A){const o=cityAt(a.x,a.y)?6:0,sx=(a.x*TS+o+8-cam.x)*z,sy=(a.y*TS+o+16-cam.y)*z;if(sx<-20||sy<-20||sx>CV.width+20||sy>CV.height+20)continue;
@@ -1016,7 +1017,7 @@ function slot(fm,i,n){const sp=6;
  return[-r*sp,(c-(rn-1)/2)*sp]}
 const anchor=a=>[a.x*TS+8+(cityAt(a.x,a.y)?4:0),a.y*TS+11];
 function warUpdate(dt,sp,vx0,vy0,vx1,vy1){const live={};
- for(const a of G.A){live[a.id]=1;if(a.x<vx0-3||a.y<vy0-3||a.x>vx1+3||a.y>vy1+3)continue;/* fora da tela: não anima */const want=visList(a),key=want.join(),W=WAR.s[a.id]||(WAR.s[a.id]={list:[],key:'',f:0});
+ for(const a of G.A){live[a.id]=1;if(a.x<vx0-3||a.y<vy0-3||a.x>vx1+3||a.y>vy1+3)continue;/* fora da tela: não anima */const W=WAR.s[a.id]||(WAR.s[a.id]={list:[],key:'',f:0}),stp=G.day+'|'+(NET.sn||0);let want=W.want,key=W.key;if(W.st!==stp){W.st=stp;want=W.want=visList(a);key=want.join()}// tropas só mudam com o dia
   if(W.key!=key){const pool={};for(const s of W.list)(pool[s.t]=pool[s.t]||[]).push(s);const[ax,ay]=anchor(a),nl=[];
    for(const t of want){const s=pool[t]&&pool[t].pop()||{t,x:ax+Math.random()*6-3,y:ay+Math.random()*6-3,ph:Math.random()*2};nl.push(s)}
    for(const t in pool)for(const s of pool[t])if(W.f){mapSfx('combate/queda',s.x,s.y,.5,150);WAR.fx.push({k:'dead',x:s.x,y:s.y,col:G.K[a.k].col,t:5})}// quem sumiu em batalha cai
@@ -1427,16 +1428,20 @@ function onTap(x,y){if(!G||x<0||y<0||x>=G.W||y>=G.H)return;
  else{UI.sel=[x,y];const c=cityAt(x,y);if(c){sfx('interface/selecionar_cidade');openTab('cidade',c.id)}}
  renderInfo()}
 function fitMap(){cam.z=clamp(Math.min(innerWidth/(G.W*TS),(innerHeight-120)/(G.H*TS)),.25,5);cam.x=G.W*TS/2-innerWidth/2/cam.z;cam.y=G.H*TS/2-innerHeight/2/cam.z}
+for(const ev of['pointerup','change','keyup'])addEventListener(ev,()=>{UI.rev=(UI.rev||0)+1},true);// toque do jogador: telas podem mudar
 function uiRefresh(){if(!G||!G.K.length)return;const k=myK();
  {const no=G.offers.filter(f=>f.t==NET.me).length;if(no>(UI.no||0))sfx('diplomacia/proposta');UI.no=no;
   if(k.starve&&!UI.sv)sfx('partida/fome');UI.sv=k.starve;if(k.broke&&!UI.bk)sfx('partida/sem_ouro');UI.bk=k.broke;
   if(G.phase=='play'&&OWN&&UI.ovs!=G.ov){UI.ovs=G.ov;let n=0;for(const o of OWN)if(o==NET.me)n++;if(UI.mt0&&n>UI.mt0+3)sfx('partida/expansao',.7,20000);UI.mt0=n}}
  if(UI.ph!=G.phase){UI.ph=G.phase;$('#tabs').hidden=G.phase=='place';
   if(G.phase=='place')fitMap();else{UI.sel=null;const c=G.C.find(c=>c.k==NET.me&&c.cap);if(c){cam.z=innerWidth<760?2:2.5;centerOn(c.x,c.y)}renderTabs()}}
- renderTop();renderInfo();
+ // só redesenha topo, quadro de informação e painel se algo mudou (novo dia, pacote da rede, toque do jogador, velocidade)
+ const stp=G.day+'|'+(NET.sn||0)+'|'+(UI.rev||0)+'|'+NET.speed+'|'+NET.paused+'|'+G.phase+'|'+G.offers.length,chg=stp!==UI.stp;UI.stp=stp;
+ if(chg){renderTop();renderInfo()}
  for(const m of k.msgs)if(m.i>UI.mi){UI.mi=m.i;toast(m.t,1)}
  const nl=G.log.filter(l=>l.d>=UI.li&&(l.k<0||l.k==NET.me));if(UI.li&&G.phase=='play')nl.forEach(l=>{if(l.k==NET.me||l.m.includes(k.name)||/💀|👑|⚔ Todos/.test(l.m))toast(l.m,l.m.includes(k.name))});UI.li=G.day+1;
- if(performance.now()-UI.lastP>900){UI.lastP=performance.now();renderPanel();renderTabs()}
+ if(chg&&performance.now()-UI.lastP>900){UI.lastP=performance.now();renderPanel();renderTabs()}else if(chg)UI.pend=1;
+ if(UI.pend&&performance.now()-UI.lastP>900){UI.pend=0;UI.lastP=performance.now();renderPanel();renderTabs()}
  if(G.over&&$('#over').hidden){$('#over').hidden=false;$('#over').innerHTML=emo2ic(`<h2>🏆 ${G.over} venceu!</h2>`)+`<p>${G.over==k.name?'Glória ao seu reino!':'Seu reino caiu ou foi superado.'}</p><button class=big onclick="location.reload()">Novo jogo</button>`}
  if(!k.alive&&!G.over&&!UI.dead){UI.dead=1;toast('💀 Seu reino foi eliminado. Você pode continuar assistindo.')}}
 function initUI(){
@@ -1572,7 +1577,7 @@ function joinRoom(){if(noPeer())return;const code=$('#mCode').value.trim().toUpp
    else if(d.t=='lobby'){sfx('partida/jogador_entrou');$('#lobby').hidden=false;$('#lobby').innerHTML=`<small>Sala</small><div class=plate>${code}</div><b>Jogadores</b>${plist(d.l)}`}
    else if(d.t=='start'&&d.re&&G&&G.seed==d.seed){NET.me=d.me;toast('🔌 Reconectado!')}
    else if(d.t=='start'){NET.me=d.me;MAP=genMap(d.seed,d.W,d.H);G={seed:d.seed,W:d.W,H:d.H,day:0,phase:'place',K:[],C:[],A:[],rel:[],emb:[],wd:{},pna:{},offers:[],log:[],roads:[],rv:-1,ov:-1};initDerived()}
-   else if(d.t=='snap'&&G){const first=!G.K.length;NET.speed=d.sp;NET.paused=d.pz;delete d.sp;delete d.pz;Object.assign(G,d);if(first)enterGame()}})};
+   else if(d.t=='snap'&&G){NET.sn=(NET.sn||0)+1;const first=!G.K.length;NET.speed=d.sp;NET.paused=d.pz;delete d.sp;delete d.pz;Object.assign(G,d);if(first)enterGame()}})};
  p.on('open',()=>{if(!NET.host)link()})}
 window.addEventListener('load',()=>loadGfx(()=>{for(const r of RES)RI[r]=icon(`icones/${r}_16x16`,16);initFonts();
  $('.title').innerHTML=`<img src="${IMU['ui/logo_langu_160x40']}" alt="Langú">`;$('.title').classList.add('logo');
@@ -1593,7 +1598,7 @@ window.addEventListener('load',()=>loadGfx(()=>{for(const r of RES)RI[r]=icon(`i
 // ===== PARTE 6b: ENTRADA DOS COMANDOS DO ANFITRIÃO =====
 // (as versões 0.22–0.24 tinham simulação em outro núcleo e desenho pela placa de vídeo; foram retiradas por ficarem piores no celular)
 const WK={on:false},GLX=null,touchC=()=>{};
-function hostApply(kid,c){applyCmd(kid,c)}
+function hostApply(kid,c){applyCmd(kid,c);NET.sn=(NET.sn||0)+1}// estado mudou fora do dia: telas se atualizam
 function hostSys(id,o,m){const k=G.K[id];if(k)Object.assign(k,o);if(m)log(m)}
 function wkSpeed(){}function wkPost(){}
 
