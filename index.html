@@ -780,7 +780,7 @@ function buildTerrain(){const{W,H,t,f}=MAP,c=document.createElement('canvas');c.
  x.putImageData(id,0,0);const D=(k,X,Y)=>{const im=IM[k];if(im&&im.width)x.drawImage(im,X,Y)};
  for(let i=0;i<W*H;i++){const X=(i%W)*TS,Y=(i/W|0)*TS,q=t[i],h=(i*2654435761)>>>0;animTile(x,i,0,X,Y);
   if(q==T.MT)D(`decoracao/pico_montanha_16x16_${1+h%2}`,X,Y);
-  if(f[i]==2)q==T.MT?D('decoracao/rocha_pequena_8x8',X+7,Y+8):D(`decoracao/rocha_16x16_${1+(h>>5)%2}`,X,Y);
+  if(f[i]==2)q==T.MT?D('decoracao/rocha_pequena_8x8',X+7,Y+8):D(`decoracao/rocha_16x16_${1+(h>>>5)%2}`,X,Y);
   else if(!f[i]&&q==T.DE&&R()<.06)D('decoracao/cacto_16x16',X,Y);
   else if(!f[i]&&(q==T.CA||q==T.CL)&&R()<.05)D('decoracao/arbusto_16x16',X,Y)}
  terrB=document.createElement('canvas');terrB.width=c.width;terrB.height=c.height;terrB.getContext('2d').drawImage(c,0,0);
@@ -1061,19 +1061,19 @@ function prepWorld(){const{W,H,t,f,rd}=MAP,N=W*H,at=(x,y)=>x<0||y<0||x>=W||y>=H?
    WL.fo[i]=fo.map(k=>k+'_16x16_4f');
    const nm=q==T.OC?'oceano':q==T.CO?'costa':'lago';WL.dc[i]=[`agua/${nm}_anim_16x16_4f_${1+h%2}`];
    const shore=n||s||w||e;
-   if(lk&&shore&&h%4==0)WL.dc[i].push(`vida_agua/nenufares_16x16_${1+(h>>4)%2}`);
+   if(lk&&shore&&h%4==0)WL.dc[i].push(`vida_agua/nenufares_16x16_${1+(h>>>4)%2}`);
    if(lk&&shore&&h%5==1)WL.dc[i].push('vida_agua/juncos_8x16_4f');
    if(q==T.CO&&h%29==3)WL.dc[i].push('vida_agua/rocha_agua_16x16_4f')}
-  else if(q==T.PA&&h%3==0)WL.dc[i]=[`agua/pantano_agua_16x16_4f_${1+(h>>3)%2}`].concat(h%2?['vida_agua/juncos_8x16_4f']:[]);
-  if(f[i]==1)WL.tr[i]=q==T.PA?'decoracao/arvore_pantano_16x16':q==T.CL||q==T.FL&&(h>>7)%5<2?'vida_terra/pinheiro_vento_16x16_4f':`vida_terra/arvore_vento_16x16_4f_${1+(h>>3)%2}`}}
+  else if(q==T.PA&&h%3==0)WL.dc[i]=[`agua/pantano_agua_16x16_4f_${1+(h>>>3)%2}`].concat(h%2?['vida_agua/juncos_8x16_4f']:[]);
+  if(f[i]==1)WL.tr[i]=q==T.PA?'decoracao/arvore_pantano_16x16':q==T.CL||q==T.FL&&(h>>>7)%5<2?'vida_terra/pinheiro_vento_16x16_4f':`vida_terra/arvore_vento_16x16_4f_${1+(h>>>3)%2}`}}
 // desenha o quadro fr das partes animadas de um quadrado (água, espuma, rio, enfeites de água)
 function rotDraw(x,im,fr,X,Y,r){x.save();x.translate(X+8,Y+8);x.rotate(r*Math.PI/2);x.drawImage(im,fr*16,0,16,16,-8,-8,16,16);x.restore()}
-function animTile(x,i,fr,X,Y){const ph=hsh(i)>>9;let d=WL.dc[i];
+function animTile(x,i,fr,X,Y){const ph=hsh(i)>>>9;let d=WL.dc[i];
  if(d)for(const k of d){const im=IM[k];if(!im||!im.width)continue;const[w,h]=gsz(k),n=gfr(k),f=n>1?(k[0]=='a'?fr:fr+ph)%n:0;
   if(w==8)x.drawImage(im,f*w,0,w,h,X+(ph%2?9:1),Y,w,h);else x.drawImage(im,f*w,0,w,h,X,Y,w,h)}
  const fo=WL.fo[i];if(fo)for(const k of fo){const im=IM[k];if(im&&im.width)x.drawImage(im,fr*16,0,16,16,X,Y,16,16)}
  const r=WL.rv[i];if(r){const im=IM[r.k];if(im&&im.width){const f=r.rev?3-fr:fr;r.r?rotDraw(x,im,f,X,Y,r.r):x.drawImage(im,f*16,0,16,16,X,Y,16,16)}}}
-function treeTile(x,i,fr,X,Y){const k=WL.tr[i];if(!k)return;const im=IM[k];if(!im||!im.width)return;const n=gfr(k);x.drawImage(im,n>1?((fr+(hsh(i)>>11))%n)*16:0,0,16,16,X,Y,16,16)}
+function treeTile(x,i,fr,X,Y){const k=WL.tr[i];if(!k)return;const im=IM[k];if(!im||!im.width)return;const n=gfr(k);x.drawImage(im,n>1?((fr+(hsh(i)>>>11))%n)*16:0,0,16,16,X,Y,16,16)}
 // camada animada da área visível: redesenhada só quando muda o quadro ou a área
 function drawAnim(vx0,vy0,vx1,vy1){const W=G.W,H=G.H;vx0=Math.max(0,vx0);vy0=Math.max(0,vy0);vx1=Math.min(W-1,vx1);vy1=Math.min(H-1,vy1);
  const tk=performance.now()/230|0,key=tk+','+vx0+','+vy0+','+vx1+','+vy1;
@@ -1122,7 +1122,7 @@ function drawVillageLife(vx0,vy0,vx1,vy1){const t=LIFE.t,W=G.W;
     CX.drawImage(IM['vida_agua/rede_pesca_16x16'],bx,by);spr2(CX,'vida_agua/barco_pesca_12x10_2f',t*2,bx+8+ox,by+11+Math.sin(t*1.7)*.8,null,ox<0)}}}}
 // sombras de nuvens passando (todos os zooms)
 function drawClouds(){const im=IM['vida_terra/sombra_nuvem_64x32'];if(!im||!im.width)return;const MW=G.W*TS,MH=G.H*TS,n=Math.max(3,G.W*G.H/450|0),t=performance.now()/1000;
- for(let j=0;j<n;j++){const h=hsh(j*7+G.seed%1000),sc=1.5+(h%3)*.5,x=((h%MW)+t*(5+h%4))%(MW+140)-120,y=(h>>8)%MH;CX.drawImage(im,x,y,64*sc,32*sc)}}
+ for(let j=0;j<n;j++){const h=hsh(j*7+G.seed%1000),sc=1.5+(h%3)*.5,x=((h%MW)+t*(5+h%4))%(MW+140)-120,y=(h>>>8)%MH;CX.drawImage(im,x,y,64*sc,32*sc)}}
 
 // ===== PARTE 5: INTERFACE (telas de administração) =====
 const UI={tab:null,city:null,army:null,sel:null,mi:0,li:0,lastP:0,rc:null,ph:null};
