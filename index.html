@@ -98,7 +98,7 @@ table{width:100%;border-collapse:collapse}td{padding:3px 4px;border-bottom:1px s
   <button class="big" data-scr="Solo" data-ic="jogar_solo">Jogar solo</button>
   <button class="big" data-scr="Multi" data-ic="multiplayer">Multiplayer</button>
   <div class="sep"></div><div class="row" style="justify-content:center"><button class="pap" id="bFull" data-ic="tela_cheia">Tela cheia</button><button class="pap" data-scr="Som" id="bSnd">Configurações</button></div></div>
- <div class="box" id="scrSom" hidden><h2>Configurações</h2><small>Tudo fica salvo neste aparelho.</small><h4>Qualidade gráfica</h4><div class="row" id="qPick" style="justify-content:center"></div><small id="qDesc"></small><h4>Desempenho</h4><label style="justify-content:center"><input type="checkbox" id="cFps"> Mostrar FPS durante o jogo</label><label style="justify-content:center"><input type="checkbox" id="cAuto"> Ajuste automático: trava em 20 FPS se cair abaixo de 25</label><label style="justify-content:center"><input type="checkbox" id="c30"> Limitar a 30 FPS (constante, gasta menos bateria)</label><h4>Som</h4><div id="volMenu" style="display:flex;flex-direction:column;align-items:center;gap:4px;margin:8px 0"></div><button class="pap" data-scr="Main" data-ic="voltar">Voltar</button></div>
+ <div class="box" id="scrSom" hidden><h2>Configurações</h2><small>Tudo fica salvo neste aparelho.</small><h4>Qualidade gráfica</h4><div class="row" id="qPick" style="justify-content:center"></div><small id="qDesc"></small><h4>Desempenho</h4><label style="justify-content:center"><input type="checkbox" id="cFps"> Mostrar FPS durante o jogo</label><label style="justify-content:center"><input type="checkbox" id="cAuto"> Na qualidade Alta: trava em 20 FPS se cair abaixo de 25</label><h4>Som</h4><div id="volMenu" style="display:flex;flex-direction:column;align-items:center;gap:4px;margin:8px 0"></div><button class="pap" data-scr="Main" data-ic="voltar">Voltar</button></div>
  <div class="box" id="scrSolo" hidden><h2>Jogo solo</h2><small>Você contra bots simples — ótimo para testar. Os bots usam as bandeiras restantes.</small>
   <label>Reinos (você + bots) <select id="mN"><option value="1">1 (sem bots)</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
   <label>Mapa <select id="mSize"><option value="72x48">Pequeno</option><option value="96x64" selected>Médio</option><option value="128x84">Grande</option></select></label>
@@ -795,9 +795,9 @@ function buildTerrain(){const{W,H,t,f}=MAP,c=document.createElement('canvas');c.
  WL.clr=new Uint8Array(W*H);for(let i=0;i<W*H;i++)decTile(x,i,(i%W)*TS,(i/W|0)*TS);ckClear(1);LIFE.lay={};LIFE.cs={};LIFE.wm={};LIFE.ck={};for(const k in DIF)delete DIF[k];PLC.clear();
  terrC=c;ownC=roadC=null;RS.ov=RS.rv=-1;buildMini()}
 function mk(){const c=document.createElement('canvas');c.width=G.W*TS;c.height=G.H*TS;return c}
-function drawOwnTiles(ch){const x=ownC.getContext('2d'),W=G.W,H=G.H,set=new Set();for(const i of ch){const X=i%W,Y=i/W|0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const a=X+dx,b=Y+dy;if(a>=0&&b>=0&&a<W&&b<H)set.add(b*W+a)}}
+function drawOwnTiles(ch){touchC(ownC);const x=ownC.getContext('2d'),W=G.W,H=G.H,set=new Set();for(const i of ch){const X=i%W,Y=i/W|0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const a=X+dx,b=Y+dy;if(a>=0&&b>=0&&a<W&&b<H)set.add(b*W+a)}}
  for(const i of set){x.clearRect((i%W)*TS,(i/W|0)*TS,TS,TS);ownTile(x,i)}x.globalAlpha=1}
-function drawOwn(){ownC=ownC||mk();const x=ownC.getContext('2d'),W=G.W;x.clearRect(0,0,ownC.width,ownC.height);
+function drawOwn(){ownC=ownC||mk();touchC(ownC);const x=ownC.getContext('2d'),W=G.W;x.clearRect(0,0,ownC.width,ownC.height);
  for(let i=0;i<W*G.H;i++)ownTile(x,i);x.globalAlpha=1;buildMiniOwn()}
 function ownTile(x,i){const W=G.W;{const o=OWN[i];if(o<0)return;const X=(i%W)*TS,Y=(i/W|0)*TS;x.fillStyle=G.K[o].col;x.globalAlpha=.13;x.fillRect(X,Y,TS,TS);
   const L=i%W==0||OWN[i-1]!=o,Rr=i%W==W-1||OWN[i+1]!=o,U=OWN[i-W]!=o,D=OWN[i+W]!=o;
@@ -816,7 +816,7 @@ function drawMini(){const m=$('#mini');if(!m||m.hidden||!miniBase||!G.K.length)r
  for(const c of G.C){const r=(c.cap?2.2:1.5)*s;x.fillStyle='#1a1008';x.fillRect(c.x*s-r-d,c.y*s-r-d,2*r+2*d,2*r+2*d);x.fillStyle=c.cap?'#ffe27a':'#f3e6c6';x.fillRect(c.x*s-r,c.y*s-r,2*r,2*r)}
  for(const k of G.K)if(G.phase=='place'&&k.pos){x.fillStyle=k.col;x.fillRect(k.pos[0]*s-3*s,k.pos[1]*s-3*s,6*s,6*s)}
  x.strokeStyle='#fff';x.lineWidth=1.5*d;x.strokeRect(cam.x/TS*s,cam.y/TS*s,innerWidth/cam.z/TS*s,innerHeight/cam.z/TS*s)}
-function drawRoads(){roadC=roadC||mk();const x=roadC.getContext('2d'),W=G.W;x.clearRect(0,0,roadC.width,roadC.height);x.lineCap='round';
+function drawRoads(){roadC=roadC||mk();touchC(roadC);const x=roadC.getContext('2d'),W=G.W;x.clearRect(0,0,roadC.width,roadC.height);x.lineCap='round';
  for(const[lw,col]of[[5,'#6e5435'],[3,'#b0905e']]){x.lineWidth=lw;x.strokeStyle=col;x.beginPath();
   for(const i of G.roads){const tx=i%W,ty=i/W|0;for(let d=0;d<8;d++){const X=tx+DX[d],Y=ty+DY[d];if(X<0||Y<0||X>=W||Y>=G.H)continue;const j=Y*W+X;
    if(j>i&&ROAD[j]){x.moveTo(tx*TS+8,ty*TS+8);x.lineTo(X*TS+8,Y*TS+8)}}}x.stroke()}drawBridges(x)}
@@ -891,7 +891,7 @@ const DPR=()=>Math.min([1,1.5,2][Q.lvl],devicePixelRatio||1);// pela qualidade e
 function resize(){const d=DPR();CV.width=innerWidth*d;CV.height=innerHeight*d}
 function zoomAt(sx,sy,nz){nz=clamp(nz,.25,5);const wx=cam.x+sx/cam.z,wy=cam.y+sy/cam.z;cam.z=nz;cam.x=wx-sx/nz;cam.y=wy-sy/nz}
 function centerOn(x,y){cam.x=x*TS+8-innerWidth/2/cam.z;cam.y=y*TS+8-innerHeight/2/cam.z}
-function initInput(){CV=$('#cv');CX=CV.getContext('2d');resize();addEventListener('resize',resize);
+function initInput(){CV=$('#cv');let g=false;try{g=GLX.init()}catch(e){console.warn(e)}CX=g?GLX:CV.getContext('2d');resize();// placa de vídeo quando possíveladdEventListener('resize',resize);
  const P=new Map();let pinch=null,moved=0;
  CV.addEventListener('pointerdown',e=>{CV.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});if(P.size==1)moved=0;
   if(P.size==2){const[a,b]=[...P.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:cam.z};moved=99}});
@@ -1130,7 +1130,7 @@ function updClear(){if(!WL.clr||!terrC)return;const W=G.W,H=G.H,n=new Uint8Array
   for(const l of ly.L){n[l.y*W+l.x]=1;ur=Math.max(ur,Math.abs(l.x-c.x),Math.abs(l.y-c.y))}
   for(let dy=-ur;dy<=ur;dy++)for(let dx=-ur;dx<=ur;dx++){const x=c.x+dx,y=c.y+dy;if(x<0||y<0||x>=W||y>=H)continue;const i=y*W+x;
    if(!n[i]&&(!OWN||OWN[i]==c.k)&&hsh(i*13+5)%6)n[i]=1}}
- const tx=terrC.getContext('2d');let ch=0;
+ const tx=terrC.getContext('2d');let ch=0;touchC(terrC);
  for(let i=0;i<W*H;i++)if(n[i]!=WL.clr[i]){WL.clr[i]=n[i];if(!WL.tr[i]&&!WL.rk[i])continue;ch++;const X=(i%W)*TS,Y=(i/W|0)*TS;
   tx.drawImage(terrB,X,Y,TS,TS,X,Y,TS,TS);animTile(tx,i,0,X,Y);decTile(tx,i,X,Y);ckDirty(X/TS,Y/TS,X/TS,Y/TS)}
  return ch}
@@ -1211,7 +1211,7 @@ function drawClouds(){const im=IM['vida_terra/sombra_nuvem_64x32'];if(!im||!im.w
 // ===== qualidade gráfica (salva no aparelho) =====
 // 0 baixa: toda a água parada, resolução 1x · 1 média: mar animado, resolução até 1,5x · 2 alta: mar animado, resolução até 2x e rajadas de vento nas árvores
 const Q={lvl:(()=>{try{const v=+localStorage.getItem('langu_q');return v>=0&&v<=2?v:0}catch(e){return 0}})()};
-const QN=[['Baixa','Água parada (mar, rios e lagos), resolução menor. Mais leve (recomendado no celular).'],['Média','Água animada (mar, costa, rios e lagos).'],['Alta','Mar animado, imagem mais nítida e rajadas de vento que balançam grupos de árvores de vez em quando.']];
+const QN=[['Baixa','20 FPS fixos, água parada, resolução menor. Mais leve (recomendado no celular).'],['Média','30 FPS fixos, água animada (mar, costa, rios e lagos).'],['Alta','FPS livre (até 60), imagem mais nítida e rajadas de vento que balançam grupos de árvores.']];
 const seaT=i=>{const q=MAP.t[i];return q==T.OC||q==T.CO};
 function setQ(v){Q.lvl=v;try{localStorage.setItem('langu_q',v)}catch(e){}if(typeof CK!='undefined'&&CK.m)ckClear(1);WIND.z=null;if(typeof resize=='function')resize();renderQ()}
 function renderQ(){const el=$('#qPick');if(!el)return;el.innerHTML=QN.map(([n],i)=>`<button class="pap${Q.lvl==i?' on':''}" data-q="${i}" style="${Q.lvl==i?'outline:2px solid #ffe27a':''}">${n}</button>`).join('');
@@ -1225,6 +1225,79 @@ function drawWind(vx0,vy0,vx1,vy1){if(Q.lvl<2||cam.z<1||!terrB)return;const t=pe
  for(let y=Math.max(0,z.y-R|0);y<=Math.min(G.H-1,z.y+R|0);y++)for(let x=Math.max(0,z.x-R|0);x<=Math.min(W-1,z.x+R|0);x++){const i=y*W+x,k=WL.tr[i];
   if(!k||WL.clr[i]||Math.hypot(x-z.x,y-z.y)>z.r||gfr(k)<2)continue;const im=IM[k];if(!im||!im.width)continue;const X=x*TS,Y=y*TS,f=(fr+(hsh(i)>>>11))%4;
   CX.drawImage(terrB,X,Y,TS,TS,X,Y,TS,TS);CX.drawImage(im,f*16,0,16,16,X,Y,16,16);if(ownC)CX.drawImage(ownC,X,Y,TS,TS,X,Y,TS,TS)}}
+
+// ===== PARTE 4f: DESENHO PELA PLACA DE VÍDEO (WebGL) =====
+// GLX imita o "contexto 2D" que o jogo já usa (drawImage, fillRect, transformações, globalAlpha...),
+// mas junta tudo em lotes e manda para a placa de vídeo. Cada imagem/canvas vira uma textura (enviada uma vez).
+// Linhas e círculos (seleção, sombras, alcance) vão para uma camada 2D transparente por cima (#cv).
+// Se WebGL não existir ou cair, o jogo volta sozinho para o desenho 2D normal.
+const GLX=(()=>{
+ let gl=null,cvg=null,ov=null,prog,buf,ibuf,uRes,white,cur=null,n=0,frame=0;
+ const MAXQ=2048,V=new Float32Array(MAXQ*4*8),TEX=new Map();
+ let m=[1,0,0,1,0,0];const st=[];let alpha=1,fill=[0,0,0,1],fillS='#000';
+ const vs=`attribute vec2 p;attribute vec2 t;attribute vec4 c;uniform vec2 r;varying vec2 vt;varying vec4 vc;
+  void main(){gl_Position=vec4(p.x/r.x*2.-1.,1.-p.y/r.y*2.,0.,1.);vt=t;vc=c;}`;
+ const fs=`precision mediump float;uniform sampler2D s;varying vec2 vt;varying vec4 vc;void main(){gl_FragColor=texture2D(s,vt)*vc;}`;
+ function sh(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);return s}
+ function init(){cvg=document.createElement('canvas');cvg.id='cvg';cvg.style.cssText='position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;pointer-events:none';
+  CV.parentNode.insertBefore(cvg,CV);
+  gl=cvg.getContext('webgl',{alpha:false,antialias:false,premultipliedAlpha:true,preserveDrawingBuffer:false,powerPreference:'high-performance'});
+  if(!gl){cvg.remove();return false}
+  prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,vs));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(prog);
+  if(!gl.getProgramParameter(prog,gl.LINK_STATUS)){cvg.remove();gl=null;return false}gl.useProgram(prog);
+  buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,V.byteLength,gl.DYNAMIC_DRAW);
+  const I=new Uint16Array(MAXQ*6);for(let i=0,v=0;i<I.length;i+=6,v+=4){I[i]=v;I[i+1]=v+1;I[i+2]=v+2;I[i+3]=v+2;I[i+4]=v+1;I[i+5]=v+3}
+  ibuf=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibuf);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,I,gl.STATIC_DRAW);
+  const P=gl.getAttribLocation(prog,'p'),T=gl.getAttribLocation(prog,'t'),C=gl.getAttribLocation(prog,'c');
+  gl.enableVertexAttribArray(P);gl.vertexAttribPointer(P,2,gl.FLOAT,false,32,0);gl.enableVertexAttribArray(T);gl.vertexAttribPointer(T,2,gl.FLOAT,false,32,8);
+  gl.enableVertexAttribArray(C);gl.vertexAttribPointer(C,4,gl.FLOAT,false,32,16);uRes=gl.getUniformLocation(prog,'r');
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+  const w=document.createElement('canvas');w.width=w.height=1;const x=w.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,1,1);white=w;
+  cvg.addEventListener('webglcontextlost',e=>{e.preventDefault();lost()});ov=CV.getContext('2d');return true}
+ function lost(){gl=null;TEX.clear();if(cvg)cvg.remove();CX=CV.getContext('2d');console.warn('WebGL perdido: desenho 2D')}
+ function tex(src){let e=TEX.get(src);const v=src._v||0;
+  if(!e){flush();e={t:gl.createTexture(),v:-1,u:0};TEX.set(src,e);cur=null;gl.bindTexture(gl.TEXTURE_2D,e.t);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)}
+  if(e.v!==v){flush();cur=e.t;gl.bindTexture(gl.TEXTURE_2D,e.t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);e.v=v}
+  e.u=frame;return e.t}
+ function flush(){if(!n||!gl)return;gl.bindTexture(gl.TEXTURE_2D,cur);gl.bufferSubData(gl.ARRAY_BUFFER,0,V.subarray(0,n*32));gl.drawElements(gl.TRIANGLES,n*6,gl.UNSIGNED_SHORT,0);n=0}
+ function quad(t,sx0,sy0,sx1,sy1,dx,dy,dw,dh,c){if(t!==cur){flush();cur=t}if(n>=MAXQ)flush();
+  const[a,b,cc,d,e,f]=m,o=n*32,r=c[0]*c[3],g=c[1]*c[3],bl=c[2]*c[3],al=c[3];
+  const P=[[dx,dy,sx0,sy0],[dx+dw,dy,sx1,sy0],[dx,dy+dh,sx0,sy1],[dx+dw,dy+dh,sx1,sy1]];
+  for(let i=0;i<4;i++){const[x,y,u,v]=P[i],k=o+i*8;V[k]=a*x+cc*y+e;V[k+1]=b*x+d*y+f;V[k+2]=u;V[k+3]=v;V[k+4]=r;V[k+5]=g;V[k+6]=bl;V[k+7]=al}n++}
+ function parseCol(s){if(s[0]=='#'){let h=s.slice(1);if(h.length<=4)h=h.split('').map(x=>x+x).join('');const v=[0,2,4,6].map(i=>i<h.length?parseInt(h.substr(i,2),16)/255:1);return v}
+  const mm=s.match(/rgba?\(([^)]+)\)/);if(mm){const p=mm[1].split(',').map(Number);return[p[0]/255,p[1]/255,p[2]/255,p.length>3?p[3]:1]}return[0,0,0,1]}
+ const api={
+  get canvas(){return CV},
+  imageSmoothingEnabled:false,font:'10px monospace',textAlign:'left',strokeStyle:'#000',lineWidth:1,
+  get globalAlpha(){return alpha},set globalAlpha(v){alpha=v},
+  get fillStyle(){return fillS},set fillStyle(v){fillS=v;fill=parseCol(v)},
+  setTransform(a,b,c,d,e,f){m=[a,b,c,d,e,f]},
+  translate(x,y){m[4]+=m[0]*x+m[2]*y;m[5]+=m[1]*x+m[3]*y},
+  scale(x,y){m[0]*=x;m[1]*=x;m[2]*=y;m[3]*=y},
+  rotate(r){const c=Math.cos(r),s=Math.sin(r),[a,b,cc,d]=m;m[0]=a*c+cc*s;m[1]=b*c+d*s;m[2]=-a*s+cc*c;m[3]=-b*s+d*c},
+  save(){st.push([m.slice(),alpha,fillS])},restore(){const s=st.pop();if(s){m=s[0];alpha=s[1];api.fillStyle=s[2]}},
+  drawImage(src,a1,a2,a3,a4,a5,a6,a7,a8){const W=src.width,H=src.height;if(!W||!H)return;const t=tex(src);
+   if(a5===undefined){const dw=a3===undefined?W:a3,dh=a4===undefined?H:a4;quad(t,0,0,1,1,a1,a2,dw,dh,[1,1,1,alpha])}
+   else quad(t,a1/W,a2/H,(a1+a3)/W,(a2+a4)/H,a5,a6,a7,a8,[1,1,1,alpha])},
+  fillRect(x,y,w,h){quad(tex(white),0,0,1,1,x,y,w,h,[fill[0],fill[1],fill[2],fill[3]*alpha])},
+  clearRect(){},
+  // vetores e texto de reserva: camada 2D por cima, com a mesma transformação
+  _o(){ov.setTransform(...m);ov.globalAlpha=alpha;ov.fillStyle=fillS;ov.strokeStyle=api.strokeStyle;ov.lineWidth=api.lineWidth;ov.font=api.font;ov.textAlign=api.textAlign;return ov},
+  beginPath(){api._o().beginPath()},arc(...a){ov.arc(...a)},ellipse(...a){ov.ellipse(...a)},
+  fill(){api._o().fill()},stroke(){api._o().stroke()},strokeRect(...a){api._o().strokeRect(...a)},
+  fillText(...a){api._o().fillText(...a)},measureText(t){ov.font=api.font;return ov.measureText(t)},
+  begin(){if(!gl)return;frame++;if(cvg.width!==CV.width||cvg.height!==CV.height){cvg.width=CV.width;cvg.height=CV.height}
+   gl.viewport(0,0,cvg.width,cvg.height);gl.uniform2f(uRes,cvg.width,cvg.height);gl.clearColor(.05,.13,.25,1);gl.clear(gl.COLOR_BUFFER_BIT);
+   ov.setTransform(1,0,0,1,0,0);ov.clearRect(0,0,CV.width,CV.height);m=[1,0,0,1,0,0];alpha=1;st.length=0;
+   // texturas sem uso há muito tempo saem da placa de vídeo (blocos descartados, placas antigas...)
+   if(frame%240==0)for(const[s,e]of TEX)if(frame-e.u>600){gl.deleteTexture(e.t);TEX.delete(s)}},
+  end(){flush()},
+  get on(){return!!gl},init,get ntex(){return TEX.size}};
+ return api})();
+// marca que um canvas grande mudou (a textura dele precisa ser reenviada)
+const touchC=c=>{if(c)c._v=(c._v||0)+1};
 
 // ===== PARTE 5: INTERFACE (telas de administração) =====
 const UI={tab:null,city:null,army:null,sel:null,mi:0,li:0,lastP:0,rc:null,ph:null};
@@ -1462,7 +1535,7 @@ const PREF={f30:(()=>{try{return localStorage.getItem('langu_f30')=='1'}catch(e)
 PREF.auto=(()=>{try{return localStorage.getItem('langu_auto')!='0'}catch(e){return true}})();
 // ajuste automático: se ficar 3 s seguidos abaixo de 25 FPS, trava em 20 (ritmo constante); a cada 60 s tenta voltar
 const AUTO={cap:0,low:0,t:0,warned:0};
-function autoFps(fps){if(!PREF.auto||PREF.f30||LOAD.on||!NET.started||document.hidden){AUTO.low=0;if(!PREF.auto)AUTO.cap=0;return}const now=performance.now();
+function autoFps(fps){if(!PREF.auto||Q.lvl<2||LOAD.on||!NET.started||document.hidden){AUTO.low=0;if(!PREF.auto)AUTO.cap=0;return}const now=performance.now();
  if(AUTO.cap){if(now-AUTO.t>60000){AUTO.cap=0;AUTO.low=0}return}
  if(fps>0&&fps<25){if(++AUTO.low>=3){AUTO.cap=1;AUTO.t=now;if(!AUTO.warned){AUTO.warned=1;toast('🎞 FPS travado em 20 para ficar estável (Configurações › Desempenho)')}}}else AUTO.low=0}
 // carregamento ao começar a partida (e ao entrar numa partida já em andamento): monta os blocos do mapa com a tela coberta
@@ -1477,10 +1550,10 @@ function loadStep(){if(!G||!terrB)return 0;if(G.phase!=LOAD.ph){if(G.phase=='pla
 function fpsTick(){const el=$('#fps');if(!el)return;let on=0;try{on=localStorage.getItem('langu_fps')=='1'}catch(e){}el.hidden=!on||!NET.started;
  {const f0=PERF.ft;if(f0.length)autoFps(1000/(f0.reduce((x,y)=>x+y,0)/f0.length))}
  if(!el.hidden){const f=PERF.ft,d=PERF.dr,sum=a=>a.reduce((x,y)=>x+y,0),fps=f.length?1000/(sum(f)/f.length):0,n=PERF.n||1;
-  el.textContent=`FPS ${fps.toFixed(0)}  (pior quadro ${Math.round(Math.max(0,...f))} ms)\ndesenho ${(sum(d)/(d.length||1)).toFixed(1)} ms  máx ${Math.max(0,...d).toFixed(0)}\nsimulação ${PERF.n?(PERF.tk/n).toFixed(1):'-'} ms/dia  máx ${PERF.tkMax.toFixed(0)}\n  bots ${PERF.n?(PERF.ai/n).toFixed(1):'-'} ms/dia\nqualidade ${QN[Q.lvl][0]}${PREF.f30?' · limite 30':AUTO.cap?' · limite 20 (auto)':''}`}
+  el.textContent=`FPS ${fps.toFixed(0)}  (pior quadro ${Math.round(Math.max(0,...f))} ms)\ndesenho ${(sum(d)/(d.length||1)).toFixed(1)} ms  máx ${Math.max(0,...d).toFixed(0)}\nsimulação ${PERF.n?(PERF.tk/n).toFixed(1):'-'} ms/dia  máx ${PERF.tkMax.toFixed(0)}\n  bots ${PERF.n?(PERF.ai/n).toFixed(1):'-'} ms/dia\nqualidade ${QN[Q.lvl][0]} · ${['limite 20','limite 30',AUTO.cap?'limite 20 (auto)':'sem limite'][Q.lvl]} · ${CX===GLX?'placa de vídeo':'desenho 2D'}`}
  PERF.ft=[];PERF.dr=[];PERF.tk=0;PERF.tkMax=0;PERF.ai=0;PERF.n=0}
 setInterval(fpsTick,1000);
-function screen(s){for(const id of['Main','Solo','Multi','Som'])$('#scr'+id).hidden=id!=s;mmsg('');if(s=='Som'){renderVol();renderQ();const ca=$('#cAuto');ca.checked=PREF.auto;ca.onchange=()=>{PREF.auto=ca.checked;AUTO.cap=0;AUTO.low=0;try{localStorage.setItem('langu_auto',ca.checked?'1':'0')}catch(e){}};const c3=$('#c30');c3.checked=PREF.f30;c3.onchange=()=>{PREF.f30=c3.checked;try{localStorage.setItem('langu_f30',c3.checked?'1':'0')}catch(e){}};const cb=$('#cFps');try{cb.checked=localStorage.getItem('langu_fps')=='1'}catch(e){}cb.onchange=()=>{try{localStorage.setItem('langu_fps',cb.checked?'1':'0')}catch(e){}}}}
+function screen(s){for(const id of['Main','Solo','Multi','Som'])$('#scr'+id).hidden=id!=s;mmsg('');if(s=='Som'){renderVol();renderQ();const ca=$('#cAuto');ca.checked=PREF.auto;ca.onchange=()=>{PREF.auto=ca.checked;AUTO.cap=0;AUTO.low=0;try{localStorage.setItem('langu_auto',ca.checked?'1':'0')}catch(e){}};const cb=$('#cFps');try{cb.checked=localStorage.getItem('langu_fps')=='1'}catch(e){}cb.onchange=()=>{try{localStorage.setItem('langu_fps',cb.checked?'1':'0')}catch(e){}}}}
 function renderFlags(){const f=NET.flag,cust=typeof f=='object',ed=cust?f:{p:3,c1:0,c2:5,s:4,c3:5};
  const img=fl=>`<img src="${flagURL(fl)}">`,sw=(k,v)=>PAL.map(([n,c],i)=>`<button data-fc="${k}:${i}" title="${n}" class="sw ${v==i?'on':''}" style="background:${c}"></button>`).join('');
  let h=`<div class=fprev>${img(f)}</div><div class=subtabs><button class="${cust?'':'on'}" data-fmode=0>Bandeiras prontas</button><button class="${cust?'on':''}" data-fmode=1>${icon('icones/renomear_16x16',16)} Montar a minha</button></div>`;
@@ -1501,10 +1574,10 @@ function startGame(players,n,W,H){if(NET.mode!='solo')NET.speed=1;// multiplayer
 function enterGame(){NET.started=1;if(NET.mode=='client')computeOwner();$('#menu').hidden=true;$('#game').hidden=false;resize();buildTerrain();
  $('#mini').style.aspectRatio=G.W+'/'+G.H;(function loop(n){requestAnimationFrame(loop);
   // limite opcional de 30 FPS com ritmo fixo (um quadro sim, um não, sem tremer)
-  const lim=PREF.f30?29:AUTO.cap?45:0;if(lim&&loop.lt&&n-loop.lt<lim)return;// 30 fixo, ou 20 automático
+  const lim=[45,29,AUTO.cap?45:0][Q.lvl];if(lim&&loop.lt&&n-loop.lt<lim)return;// baixa 20 FPS, média 30, alta livre (ou 20 automático)
   if(loop.lt)PERF.ft.push(n-loop.lt);loop.lt=n;
   if(loadStep())return;// tela de carregamento: monta o mapa antes de mostrar
-  const t0=performance.now();draw();const d=performance.now()-t0;PERF.dr.push(d);if(d<8)ckPrefetch(3)})(0);setInterval(drawMini,500);setInterval(uiRefresh,800);uiRefresh()}
+  const t0=performance.now();const gx=CX===GLX;if(gx)GLX.begin();draw();if(gx)GLX.end();const d=performance.now()-t0;PERF.dr.push(d);if(d<8)ckPrefetch(3)})(0);setInterval(drawMini,500);setInterval(uiRefresh,800);uiRefresh()}
 function snap(){const lk=G.log.length+'|'+JSON.stringify(G.log[G.log.length-1]||0);const s={t:'snap',day:G.day,phase:G.phase,K:G.K,C:G.C,A:G.A,rel:G.rel,emb:G.emb,wd:G.wd,pna:G.pna,offers:G.offers,rv:G.rv,ov:G.ov,over:G.over,nid:G.nid,sp:NET.speed,pz:NET.paused};
  if(lk!=NET.lastLog||G.day%20==0){s.log=G.log;NET.lastLog=lk}// crônica só quando muda (e a cada 20 dias para quem entrou depois)
  if(G.rv!=NET.lastRv||G.day%20==0){s.roads=G.roads;NET.lastRv=G.rv}return encS(s)}
