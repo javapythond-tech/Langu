@@ -951,7 +951,8 @@ function layout(near){const W=G.W,old=LIFE.lay,cs=LIFE.cs=LIFE.cs||{},occ=new Ui
  for(const c of todo){const m=c.b.muralha||0;if(m!=(LIFE.wm[c.id]||0)){LIFE.wm[c.id]=m;ckDirty(c.x-2,c.y-2,c.x+2,c.y+2)}}
  LIFE.lay=lay;const cm={};for(const c of G.C)cm[c.id]=c;const lots=[];for(const id in lay){const c=cm[id];if(c)for(const l of lay[id].L)lots.push([l,G.K[c.k].col])}
  lots.sort((a,b)=>(a[0].b!='fazenda')-(b[0].b!='fazenda')||a[0].y-b[0].y);LIFE.lots=lots;updClear()}
-function wantRoles(c){const n=clamp(Math.round(c.pop/9),1,14),e=c.emp||{},tot=c.pop*.7||1,r=[];
+// poucos aldeões por cidade, sempre 3, qualquer que seja o tamanho (antes: até 14)
+function wantRoles(c){const n=3,e=c.emp||{},tot=c.pop*.7||1,r=[];
  if(c.q.length)r.push('build');for(const b in ROLE){const k=Math.round((e[b]||0)/tot*n);for(let j=0;j<k;j++)r.push(b)}
  while(r.length<n)r.push('idle');return r.slice(0,n)}
 const rnd=a=>a[Math.random()*a.length|0];
