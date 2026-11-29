@@ -89,7 +89,7 @@ table{width:100%;border-collapse:collapse}td{padding:3px 4px;border-bottom:1px s
  #info{max-width:calc(100% - 60px)}body.minion #info{max-width:calc(100% - 190px)}#tabs button{min-width:46px;padding:2px 0}#tabs button span{font-size:9px}.grid{grid-template-columns:1fr 1fr}}
 @media(max-width:380px){.grid{grid-template-columns:1fr}}
 [hidden]{display:none!important}
-</style></head><body>
+#top,#tabs,#panel,#hud,#info,#toasts,#volp,#fps{zoom:var(--hz,1)}body.hzb .chips{grid-template-columns:repeat(3,1fr)!important}</style></head><body>
 <div id="menu"><div class="title">LANGÚ</div>
  <div class="box" id="scrMain"><small>Estratégia medieval — administre, comercie, conquiste.</small>
   <b>Sua bandeira</b><div id="flagPick" style="width:100%;display:flex;flex-direction:column;gap:6px;align-items:center"></div>
@@ -98,7 +98,7 @@ table{width:100%;border-collapse:collapse}td{padding:3px 4px;border-bottom:1px s
   <button class="big" data-scr="Solo" data-ic="jogar_solo">Jogar solo</button>
   <button class="big" data-scr="Multi" data-ic="multiplayer">Multiplayer</button>
   <div class="sep"></div><div class="row" style="justify-content:center"><button class="pap" id="bFull" data-ic="tela_cheia">Tela cheia</button><button class="pap" data-scr="Som" id="bSnd">Configurações</button></div></div>
- <div class="box" id="scrSom" hidden><h2>Configurações</h2><small>Tudo fica salvo neste aparelho.</small><h4>Qualidade gráfica</h4><div class="row" id="qPick" style="justify-content:center"></div><small id="qDesc"></small><h4>Desempenho</h4><label style="justify-content:center"><input type="checkbox" id="cFps"> Mostrar FPS durante o jogo</label><label style="justify-content:center"><input type="checkbox" id="c60"> Ativar 60 FPS (mais fluido, pesa mais no celular)</label><h4>Som</h4><div id="volMenu" style="display:flex;flex-direction:column;align-items:center;gap:4px;margin:8px 0"></div><button class="pap" data-scr="Main" data-ic="voltar">Voltar</button></div>
+ <div class="box" id="scrSom" hidden><h2>Configurações</h2><small>Tudo fica salvo neste aparelho.</small><h4>Qualidade gráfica</h4><div class="row" id="qPick" style="justify-content:center"></div><small id="qDesc"></small><h4>Interface</h4><label style="justify-content:center">Tamanho da interface <select id="cHz"><option value="1">Normal</option><option value="1.25">+25%</option><option value="1.5">+50%</option><option value="1.75">+75%</option></select></label><h4>Desempenho</h4><label style="justify-content:center"><input type="checkbox" id="cFps"> Mostrar FPS durante o jogo</label><label style="justify-content:center"><input type="checkbox" id="c60"> Ativar 60 FPS (mais fluido, pesa mais no celular)</label><h4>Som</h4><div id="volMenu" style="display:flex;flex-direction:column;align-items:center;gap:4px;margin:8px 0"></div><button class="pap" data-scr="Main" data-ic="voltar">Voltar</button></div>
  <div class="box" id="scrSolo" hidden><h2>Jogo solo</h2><small>Você contra bots simples — ótimo para testar. Os bots usam as bandeiras restantes.</small>
   <label>Reinos (você + bots) <select id="mN"><option value="1">1 (sem bots)</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
   <label>Mapa <select id="mSize"><option value="72x48">Pequeno</option><option value="96x64" selected>Médio</option><option value="128x84">Grande</option></select></label><label>Tipo de mapa <select id="mType"><option value="0">Continente</option><option value="1">Ilhas e continentes</option></select></label>
@@ -1509,7 +1509,14 @@ function fpsTick(){const el=$('#fps');if(!el)return;let on=0;try{on=localStorage
   el.textContent=`FPS ${fps.toFixed(0)}  (pior quadro ${Math.round(Math.max(0,...f))} ms)\ndesenho ${(sum(d)/(d.length||1)).toFixed(1)} ms  máx ${Math.max(0,...d).toFixed(0)}\nsimulação ${PERF.n?(PERF.tk/n).toFixed(1):'-'} ms/dia  máx ${PERF.tkMax.toFixed(0)}\n  bots ${PERF.n?(PERF.ai/n).toFixed(1):'-'} ms/dia\nqualidade ${QN[Q.lvl][0]} · ${PREF.f60?'até 60 FPS':'50 FPS'}`}
  PERF.ft=[];PERF.dr=[];PERF.tk=0;PERF.tkMax=0;PERF.ai=0;PERF.n=0}
 setInterval(fpsTick,1000);
-function screen(s){for(const id of['Main','Solo','Multi','Som'])$('#scr'+id).hidden=id!=s;mmsg('');if(s=='Som'){renderVol();renderQ();const c6=$('#c60');c6.checked=PREF.f60;c6.onchange=()=>{PREF.f60=c6.checked;try{localStorage.setItem('langu_60',c6.checked?'1':'0')}catch(e){}};const cb=$('#cFps');try{cb.checked=localStorage.getItem('langu_fps')=='1'}catch(e){}cb.onchange=()=>{try{localStorage.setItem('langu_fps',cb.checked?'1':'0')}catch(e){}}}}
+// tamanho da interface do jogo (barra do topo, abas, painéis, botões): 100%, 125%, 150% ou 175%, salvo no aparelho
+function setHz(v){v=[1,1.25,1.5,1.75].includes(+v)?+v:1;document.documentElement.style.setProperty('--hz',v);document.body.classList.toggle('hzb',v>=1.5&&innerWidth<760);setTimeout(()=>{try{fitPanel()}catch(e){}},50);try{localStorage.setItem('langu_hz',v)}catch(e){}}
+try{setHz(localStorage.getItem('langu_hz')||1)}catch(e){}
+// painel nunca fica por baixo da barra do topo (importante com a interface aumentada)
+function fitPanel(){const p=$('#panel'),t=$('#top'),b=$('#tabs');if(!p||!t||!b)return;const hz=+getComputedStyle(document.documentElement).getPropertyValue('--hz')||1;
+ const free=innerHeight-t.getBoundingClientRect().bottom-b.getBoundingClientRect().height-4;p.style.maxHeight=Math.max(120,free/hz)+'px'}
+addEventListener('resize',fitPanel);try{new ResizeObserver(fitPanel).observe(document.getElementById('top'))}catch(e){}
+function screen(s){for(const id of['Main','Solo','Multi','Som'])$('#scr'+id).hidden=id!=s;mmsg('');if(s=='Som'){renderVol();renderQ();const hz=$('#cHz');try{hz.value=String(+localStorage.getItem('langu_hz')||1)}catch(e){}hz.onchange=()=>setHz(hz.value);const c6=$('#c60');c6.checked=PREF.f60;c6.onchange=()=>{PREF.f60=c6.checked;try{localStorage.setItem('langu_60',c6.checked?'1':'0')}catch(e){}};const cb=$('#cFps');try{cb.checked=localStorage.getItem('langu_fps')=='1'}catch(e){}cb.onchange=()=>{try{localStorage.setItem('langu_fps',cb.checked?'1':'0')}catch(e){}}}}
 function renderFlags(){const f=NET.flag,cust=typeof f=='object',ed=cust?f:{p:3,c1:0,c2:5,s:4,c3:5};
  const img=fl=>`<img src="${flagURL(fl)}">`,sw=(k,v)=>PAL.map(([n,c],i)=>`<button data-fc="${k}:${i}" title="${n}" class="sw ${v==i?'on':''}" style="background:${c}"></button>`).join('');
  let h=`<div class=fprev>${img(f)}</div><div class=subtabs><button class="${cust?'':'on'}" data-fmode=0>Bandeiras prontas</button><button class="${cust?'on':''}" data-fmode=1>${icon('icones/renomear_16x16',16)} Montar a minha</button></div>`;
