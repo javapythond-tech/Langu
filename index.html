@@ -553,7 +553,7 @@ function econ(k){
    ferro:{Minas:e.mina*.07*c.fx.i*mr,Pedreiras:e.pedreira*.015*mr},ouro:{Impostos:c.pop*k.tax*.1*mg,'Comércio (edifícios)':e.mercado*.12*tr*mg}};
   const cm=.5+.5*(c.cons??1);for(const r in P)for(const q in P[r])if(q!='Impostos')P[r][q]*=cm;// construções mal conservadas produzem menos
   for(const r in P)for(const q in P[r]){st[r]+=P[r][q];L(k,r,q,P[r][q])}
-  if((G.day+c.id)%30==0)upkeep(k,c);
+  if(c.mt==null)c.mt=G.day+90+c.id%10;else if(G.day>=c.mt){upkeep(k,c);c.mt=G.day+60}// 1ª manutenção 90 dias depois; depois a cada 60
   if(e.ferreiro>0){let a=e.ferreiro*.06*mr*cm;a=Math.min(a,(st.ferro||0)/2);if(a>0){st.ferro-=a*2;st.armas=(st.armas||0)+a;L(k,'ferro','Ferreiros',-a*2);L(k,'armas','Ferreiros',a)}}
   st.comida-=c.pop*.1;L(k,'comida','População',-c.pop*.1);
   if(c.q.length&&--c.q[0].l<=0){const q=c.q.shift();c.b[q.b]=(c.b[q.b]||0)+1;if(rad(c)!=c.lr){c.lr=rad(c);G.terr=1}if(!k.ai&&!q.auto)msg(k.id,`${c.n}: ${BLD[q.b].n} concluído`)}}
@@ -568,7 +568,7 @@ function econ(k){
  if(k.res&&--k.res.l<=0){const t=k.res.t;k.tech[t]=1;k.res=null;log(`📚 ${k.name} descobriu ${TECH[t].n}`,k.id);if(!k.ai)msg(k.id,`Pesquisa concluída: ${TECH[t].n}`);
   if(t=='trilhas')refreshOwner();if(t=='pontes')cs.forEach(c=>c.rd=0)}}
 
-// manutenção: a cada 30 dias cada construção gasta 2,5% da madeira e da pedra do seu custo (mínimo 0,5 madeira).
+// manutenção automática (paga sozinha com o estoque): primeiro 90 dias após a fundação/carregamento, depois a cada 60; cada construção gasta 2,5% da madeira e da pedra do seu custo (mínimo 0,5 madeira).
 // Sem material suficiente a conservação cai (até 40%) e a produção da cidade cai junto (até -30%); pagando, ela se recupera.
 function upkeepNeed(c){let m=0,p=0;for(const b in c.b){const n=c.b[b]||0,C=BLD[b]?.c||{};m+=n*Math.max(.5,(C.madeira||0)*.025);p+=n*(C.pedra||0)*.025}return{madeira:m,pedra:p}}
 function upkeep(k,c){const nd=upkeepNeed(c),st=k.st;let tot=0,pg=0;
@@ -1476,11 +1476,11 @@ P.cidade=()=>{const c=G.C.find(x=>x.id==UI.city);if(!c)return'Cidade não existe
  if(ct=='estoque')return h+stockTab(c);
  if(ct=='geral'){h+=`<div class=row><input id=cren value="${c.n}" maxlength=18 style="width:150px"><button data-act="ren:${c.id}">✎ Renomear</button></div>`;
  if(c.sg)h+=`<p class=warn>⚔ Sob cerco de ${G.K[c.sk]?.name||'inimigos'}: ${Math.round(clamp(1-c.def/defMax(c),0,1)*100)}% tomada</p>`;
- {const nd=upkeepNeed(c),cs=c.cons??1,nx=30-((G.day+c.id)%30);h+=`<p${cs<.8?' class=warn':''}><small>🔧 Conservação <b>${Math.round(cs*100)}%</b>${cs<1?` (produção −${Math.round((1-cs)*50)}%)`:''} · manutenção em ${nx} dias: ${RI.madeira}${fm(nd.madeira)}${nd.pedra>.05?' '+RI.pedra+fm(nd.pedra):''}</small></p>`}
+ {const nd=upkeepNeed(c),cs=c.cons??1,nx=Math.max(0,(c.mt??G.day+90)-G.day);h+=`<p${cs<.8?' class=warn':''}><small>🔧 Conservação <b>${Math.round(cs*100)}%</b>${cs<1?` (produção −${Math.round((1-cs)*50)}%)`:''} · manutenção automática em ${nx} dias: ${RI.madeira}${fm(nd.madeira)}${nd.pedra>.05?' '+RI.pedra+fm(nd.pedra):''}</small></p>`}
  if(c.pop>=c.hous-.5)h+=`<p class=warn>🏠 Moradia cheia: construa Casas para a cidade crescer.</p>`;
- h+=`<h4>Edifícios e trabalhadores (${Math.floor(c.idle)} ociosos)</h4><small>− / + limita quantos trabalham em cada tipo (o resto vai para os outros); A volta ao automático. 🗑 demole uma unidade e devolve 30% dos materiais.</small><table>`+Object.keys(BLD).filter(b=>c.b[b]).map(b=>{const mx=c.b[b]*BLD[b].j,lim=c.wl&&c.wl[b]!=null?c.wl[b]:null,st=Math.max(1,Math.round(BLD[b].j/2));
+ h+=`<h4>Edifícios e trabalhadores (${Math.floor(c.idle)} ociosos)</h4><small>− / + limita quantos trabalham em cada tipo (o resto vai para os outros). 🗑 demole uma unidade e devolve 30% dos materiais.</small><table>`+Object.keys(BLD).filter(b=>c.b[b]).map(b=>{const mx=c.b[b]*BLD[b].j,lim=c.wl&&c.wl[b]!=null?c.wl[b]:null,st=Math.max(1,Math.round(BLD[b].j/2));
   return`<tr><td>${BLD[b].n} ×${c.b[b]}</td><td>${BLD[b].j?`${Math.floor(c.emp[b]||0)}/${lim==null?mx:Math.min(lim,mx)} trab.${lim!=null?' <small>(limite)</small>':''}`:''}</td>
-  <td style="white-space:nowrap">${BLD[b].j?`<button class=sm data-act="wl:${c.id}:${b}:${Math.max(0,(lim==null?mx:Math.min(lim,mx))-st)}">−</button><button class=sm data-act="wl:${c.id}:${b}:${Math.min(mx,(lim==null?mx:lim)+st)}">+</button><button class=sm data-act="wl:${c.id}:${b}:-1">A</button>`:''}
+  <td style="white-space:nowrap">${BLD[b].j?`<button class=sm data-act="wl:${c.id}:${b}:${Math.max(0,(lim==null?mx:Math.min(lim,mx))-st)}">−</button><button class=sm data-act="wl:${c.id}:${b}:${(lim==null?mx:lim)+st>=mx?-1:(lim==null?mx:lim)+st}">+</button>`:''}
   <button class="sm${UI.dm==c.id+b?' on':''}" data-act="dm:${c.id}:${b}">${UI.dm==c.id+b?'Confirmar?':'🗑'}</button></td></tr>`}).join('')+'</table>';
  }
  if(c.q.length)h+=`<h4>Em construção</h4>`+c.q.map((q,i)=>`<div class=row>${i?'⏳':'🔨'} ${BLD[q.b].n} · ${q.l} dias ${q.auto?'<small>(auto)</small>':''} ${BT('✕',{a:'cancel',city:c.id,i},0,'sm')}</div>`).join('');
