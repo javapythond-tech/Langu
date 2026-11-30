@@ -454,7 +454,7 @@ const tariff=(imp,exp)=>{const K=G.K[imp];return K.ex&&K.ex[exp]?0:K.imp||0};// 
 const canTrade=(a,b)=>a!=b&&G.K[a].alive&&G.K[b].alive&&!atWar(a,b)&&!G.emb[a][b]&&!G.emb[b][a];
 // embargo de armas: G.ea[a][b]=1 → a não vende armas nem armaduras para b
 const armsOK=(s,d)=>!(G.ea&&G.ea[s]&&G.ea[s][d]);
-const ARMS=['armas','armaduras'],FORJA=.0625;
+const ARMS=['armas','armaduras'],FORJA=.0625,FAZ=.45;/* comida por agricultor por dia (×fertilidade) */
 
 const mkts=k=>G.C.reduce((s,c)=>s+(c.k==k?c.b.mercado||0:0),0);
 const isCiv=a=>Object.keys(a.u).every(u=>UN[u].civ);
@@ -555,11 +555,11 @@ function econ(k){
  let part=0;for(const o of G.K)if(canTrade(k.id,o.id))part++;
  const tr=(1+.2*part)*(Tt.estradas?1.05:1);k.pop=0;
  for(const c of cs){
-  let w=c.pop*.7;const e={},slot=b=>Math.min((c.b[b]||0)*BLD[b].j,c.wl&&c.wl[b]!=null?c.wl[b]:1e9),fpw=.26*c.fx.f*mf;
+  let w=c.pop*.7;const e={},slot=b=>Math.min((c.b[b]||0)*BLD[b].j,c.wl&&c.wl[b]!=null?c.wl[b]:1e9),fpw=FAZ*c.fx.f*mf*(.5+.5*(c.cons??1));
   e.fazenda=Math.min(slot('fazenda'),w,Math.ceil(c.pop*.13/Math.max(.05,fpw)));w-=e.fazenda;// só o necessário (+30%) primeiro
   for(const b of JOBS.slice(1)){const v=Math.min(slot(b),w);e[b]=v;w-=v}
   const ex=Math.min(slot('fazenda')-e.fazenda,w);e.fazenda+=ex;w-=ex;c.emp=e;c.idle=w;
-  const P={comida:{Fazendas:e.fazenda*.26*c.fx.f*mf,Pesca:e.estaleiro*.2*cWa(c)*mf},madeira:{Madeireiras:e.madeireira*.15*c.fx.w*mr},pedra:{Pedreiras:e.pedreira*.1*c.fx.s*mr},
+  const P={comida:{Fazendas:e.fazenda*FAZ*c.fx.f*mf,Pesca:e.estaleiro*.2*cWa(c)*mf},madeira:{Madeireiras:e.madeireira*.15*c.fx.w*mr},pedra:{Pedreiras:e.pedreira*.1*c.fx.s*mr},
    ferro:{Minas:e.mina*.07*c.fx.i*mr,Pedreiras:e.pedreira*.015*mr},ouro:{Impostos:c.pop*k.tax*.1*mg,'Comércio (edifícios)':e.mercado*.12*tr*mg}};
   const cm=.5+.5*(c.cons??1);for(const r in P)for(const q in P[r])if(q!='Impostos')P[r][q]*=cm;// construções mal conservadas produzem menos
   for(const r in P)for(const q in P[r]){st[r]+=P[r][q];L(k,r,q,P[r][q])}
@@ -1466,7 +1466,7 @@ P.eco=()=>{const k=myK(),eb=k.eb||{};let h=`<h3>Economia</h3><small>Produção �
   ${pos.length?`<div class=ecog>${pos.map(row).join('')}</div>`:''}${neg.length?`<div class=ecog>${neg.map(row).join('')}</div>`:''}${!L.length?'<small>Sem movimento.</small>':''}</div>`}
  const cs=citiesOf(NET.me);
  h+=`<h4>Produção por cidade (hoje)</h4><table><tr><td></td>${['comida','madeira','pedra','ferro','armas','armaduras','ouro'].map(r=>`<td>${RI[r]}</td>`).join('')}</tr>`+cs.map(c=>{const e=c.emp||{},T=k.tech,vm=k.sus!=null?.75:1,mf=(T.rotacao?1.08:1)*vm,mr=(T.ferramentas?1.06:1)*vm,mg=(T.cunhagem?1.05:1)*vm,cm=.5+.5*(c.cons??1),fc=k.st.ferro>=11?(e.ferreiro||0)*FORJA*mr*cm:0,far=fc/2,fa=fc/2;
-  const v=[(e.fazenda*.26*c.fx.f+e.estaleiro*.2*cWa(c))*mf*cm-c.pop*.1,e.madeireira*.15*c.fx.w*mr*cm,e.pedreira*.1*c.fx.s*mr*cm,(e.mina*.07*c.fx.i+e.pedreira*.015)*mr*cm-fc,fa,far,c.pop*k.tax*.1*mg];
+  const v=[(e.fazenda*FAZ*c.fx.f+e.estaleiro*.2*cWa(c))*mf*cm-c.pop*.1,e.madeireira*.15*c.fx.w*mr*cm,e.pedreira*.1*c.fx.s*mr*cm,(e.mina*.07*c.fx.i+e.pedreira*.015)*mr*cm-fc,fa,far,c.pop*k.tax*.1*mg];
   return`<tr><td><small>${c.cap?'★':''}${c.n}</small></td>${v.map((x,i)=>`<td class=${x>=0?(i?'':'up'):'dn'}><small>${x>=0&&!i?'+':''}${(x||0).toFixed(1)}</small></td>`).join('')}</tr>`}).join('')+`</table><small>🌾 já descontado o que a própria cidade come. Ferreiros gastam 1 ferro por peça. Ouro = impostos.</small>`;
  return h};
 P.cidades=()=>`<h3>Cidades</h3>`+vassalsOf(NET.me).map(v=>`<div class=card>${flagImg(v.flag)} <b>${v.name}</b> <small>vassalo (antes ${v.on||v.name})</small><br><small>${citiesOf(v.id).map(c=>`${c.cap?'★ ':''}${c.n} (${Math.floor(c.pop)})`).join(' · ')}</small></div>`).join('')+citiesOf(NET.me).map(c=>`<div class=card>${NV(`${c.cap?'★ ':''}${c.n}`,'cidade',c.id,'lnk')}
