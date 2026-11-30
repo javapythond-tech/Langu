@@ -155,7 +155,7 @@ madeireira:{n:'Madeireira',c:{ouro:15},d:6,j:8,t:'Madeira (árvores próximas)'}
 pedreira:{n:'Pedreira',c:{madeira:20,ouro:15},d:8,j:8,t:'Pedra (rochas e colinas)'},
 mina:{n:'Mina de ferro',c:{madeira:30,pedra:10,ouro:25},d:10,j:8,t:'Ferro (montanhas e colinas)',rq:c=>c.fx.i>.05},
 mercado:{n:'Comércio',c:{madeira:25,pedra:10,ouro:20},d:8,j:6,t:'Ouro; acelera o comércio com outros reinos'},
-estaleiro:{n:'Estaleiro',c:{madeira:40,ouro:30},d:12,j:6,t:'Pesca e barcos',rq:c=>c.fx.wa>0},
+estaleiro:{n:'Estaleiro',c:{madeira:40,ouro:30},d:12,j:6,t:'Pesca e barcos',rq:c=>cWa(c)>0},
 quartel:{n:'Quartel',c:{madeira:30,pedra:20,ouro:30},d:10,j:0,t:'Permite recrutar tropas'},
 muralha:{n:'Muralha',c:{pedra:60,ouro:20},d:15,j:0,t:'+25 defesa da cidade'}};
 
@@ -470,7 +470,7 @@ function power(k){let p=0;for(const a of G.A)if(a.k==k)for(const u in a.u)p+=a.u
 
 // players: [{name,flag,cap,ai}]
 function newGame(o){
- MAP=genMap(o.seed,o.W,o.H,o.mt||0);const n=o.players.length;
+ for(const q in SHIPC)delete SHIPC[q]; MAP=genMap(o.seed,o.W,o.H,o.mt||0);const n=o.players.length;
  G={seed:o.seed,W:o.W,H:o.H,mt:o.mt||0,day:0,phase:'place',K:[],C:[],A:[],rel:[],emb:[],wd:{},pna:{},offers:[],log:[],roads:[],rv:0,ov:0,nid:1,ni:(o.seed%CN.length),mi:0,over:null};
  o.players.forEach((p,i)=>{
   G.K.push({id:i,name:clean(p.name,22)||'Reino '+(i+1),flag:normFlag(p.flag),col:flagCol(normFlag(p.flag)),ai:!!p.ai,alive:1,cap:clean(p.cap,18)||CN[G.ni++%CN.length],pos:null,
@@ -488,7 +488,11 @@ function computeOwner(){OWN=new Int8Array(G.W*G.H).fill(-1);const cs=[...G.C].so
  for(let r=0;r<=10;r++)for(const c of cs){const R=rad(c);if(r>R)continue;
   for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!=r||dx*dx+dy*dy>R*R+R)continue;
    const X=c.x+dx,Y=c.y+dy;if(X<0||Y<0||X>=G.W||Y>=G.H)continue;const i=Y*G.W+X;if(OWN[i]<0&&MAP.t[i]!=T.OC)OWN[i]=c.k}}}
-function refreshOwner(){const o=OWN;computeOwner();if(!o||o.length!=OWN.length||OWN.some((v,i)=>v!=o[i]))G.ov++}// só avisa (e redesenha) se o território mudou
+function refreshOwner(){const o=OWN;computeOwner();if(!o||o.length!=OWN.length||OWN.some((v,i)=>v!=o[i])){G.ov++;for(const c of G.C)cityWater(c)}}
+// água ao alcance da cidade = água dentro do raio atual (cresce com o território) — libera Estaleiro e pesca
+function cityWater(c){const R=Math.max(3,rad(c));let n=0,w=0;for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){if(dx*dx+dy*dy>R*R+1)continue;const X=c.x+dx,Y=c.y+dy;if(X<0||Y<0||X>=G.W||Y>=G.H)continue;n++;if(TER[MAP.t[Y*G.W+X]].wa==1)w++}
+ c.wa=Math.max(c.fx.wa,clamp(w/n*3,0,2.5));return c.wa}
+const cWa=c=>c.wa===undefined?cityWater(c):c.wa;// só avisa (e redesenha) se o território mudou
 
 // ---- fase de escolha de local ----
 function placeErr(k,x,y){if(x<3||y<3||x>=G.W-3||y>=G.H-3)return'Muito perto da borda do mapa';const t=MAP.t[y*G.W+x];
@@ -515,9 +519,13 @@ function astar(sx,sy,tx,ty,cost,lim=25000){const W=G.W,N=W*G.H,s=sy*W+sx,t=ty*W+
  if(fr[t]<0)return null;const p=[];for(let i=t;i!=s;i=fr[i])p.push([i%W,i/W|0]);return p.reverse()}
 // custo de andar de (fx,fy) para (x,y). Barcos: só se EMBARCA numa cidade sua com Estaleiro (e a tecnologia Barcos);
 // no mar cada exército é um barco; DESEMBARCA em qualquer terra que não seja montanha.
-function mc(k){const Tt=G.K[k].tech,ship=new Set();if(Tt.barcos)for(const c of G.C)if(c.k==k&&c.b.estaleiro)ship.add(c.y*G.W+c.x);
+const SHIPC={};// cais de cada reino, guardado por dia
+function mc(k){const Tt=G.K[k].tech,W=G.W,sk=G.day+'|'+G.C.length+'|'+G.ov+'|'+(Tt.barcos?1:0);let ship;if(SHIPC[k]&&SHIPC[k].k===sk)ship=SHIPC[k].s;else{ship=new Set();SHIPC[k]={k:sk,s:ship};
+ if(Tt.barcos)for(const c of G.C)if(c.k==k&&c.b.estaleiro){ship.add(c.y*W+c.x);const R=Math.max(2,rad(c));// cais: terra do reino na área da cidade que encosta na água
+  for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){const X=c.x+dx,Y=c.y+dy;if(X<1||Y<1||X>=W-1||Y>=G.H-1)continue;const i=Y*W+X;if(TER[MAP.t[i]].wa==1||(OWN&&OWN[i]!=k&&OWN[i]>=0))continue;
+   if(TER[MAP.t[i+1]].wa==1||TER[MAP.t[i-1]].wa==1||TER[MAP.t[i+W]].wa==1||TER[MAP.t[i-W]].wa==1)ship.add(i)}}}
  return(x,y,fx,fy)=>{if(x<0||y<0||x>=G.W||y>=G.H)return 1e9;const i=y*G.W+x,t=TER[MAP.t[i]],fw=fx===undefined?t.wa==1:TER[MAP.t[fy*G.W+fx]].wa==1;
-  if(t.wa==1){if(fw)return ship.size?1.5:1e9;return ship.has(fy*G.W+fx)?1.5:1e9}// entrar na água: só saindo do estaleiro
+  if(t.wa==1){if(fw)return ship.size?1.5:1e9;return ship.has(fy*G.W+fx)?1.5:1e9}/* entrar na água: só pelo cais de uma cidade com estaleiro */
   if(fw&&MAP.t[i]==T.MT)return 1e9;// não desembarca em montanha
   const m=t.wa==2?(Tt.pontes?1:3):t.mv;return ROAD[i]?Math.min(m,.5):m}}
 const onWater=a=>TER[MAP.t[a.y*G.W+a.x]].wa==1;
@@ -529,11 +537,11 @@ function econ(k){
  let part=0;for(const o of G.K)if(canTrade(k.id,o.id))part++;
  const tr=(1+.2*part)*(Tt.estradas?1.25:1);k.pop=0;
  for(const c of cs){
-  let w=c.pop*.7;const e={},slot=b=>(c.b[b]||0)*BLD[b].j,fpw=.26*c.fx.f*mf;
+  let w=c.pop*.7;const e={},slot=b=>Math.min((c.b[b]||0)*BLD[b].j,c.wl&&c.wl[b]!=null?c.wl[b]:1e9),fpw=.26*c.fx.f*mf;
   e.fazenda=Math.min(slot('fazenda'),w,Math.ceil(c.pop*.13/Math.max(.05,fpw)));w-=e.fazenda;// só o necessário (+30%) primeiro
   for(const b of JOBS.slice(1)){const v=Math.min(slot(b),w);e[b]=v;w-=v}
   const ex=Math.min(slot('fazenda')-e.fazenda,w);e.fazenda+=ex;w-=ex;c.emp=e;c.idle=w;
-  const P={comida:{Fazendas:e.fazenda*.26*c.fx.f*mf,Pesca:e.estaleiro*.2*c.fx.wa*mf},madeira:{Madeireiras:e.madeireira*.15*c.fx.w*mr},pedra:{Pedreiras:e.pedreira*.1*c.fx.s*mr},
+  const P={comida:{Fazendas:e.fazenda*.26*c.fx.f*mf,Pesca:e.estaleiro*.2*cWa(c)*mf},madeira:{Madeireiras:e.madeireira*.15*c.fx.w*mr},pedra:{Pedreiras:e.pedreira*.1*c.fx.s*mr},
    ferro:{Minas:e.mina*.07*c.fx.i*mr,Pedreiras:e.pedreira*.015*mr},ouro:{Impostos:c.pop*k.tax*.1*mg,'Comércio (edifícios)':e.mercado*.12*tr*mg}};
   for(const r in P)for(const q in P[r]){st[r]+=P[r][q];L(k,r,q,P[r][q])}
   st.comida-=c.pop*.1;L(k,'comida','População',-c.pop*.1);
@@ -571,7 +579,7 @@ function chooseBuild(k,c){
   if(c.fx.i>.05)o.push(['mina',p.ind*(st.ferro<80?2:.4)*Math.max(.3,c.fx.i)]);
   o.push(['mercado',p.com*((b.mercado||0)<3?1:.4)]);
   if(all){o.push(['madeireira',50*(st.madeira<150?1.5:.5)*c.fx.w]);o.push(['pedreira',50*(st.pedra<120?1.2:.4)*c.fx.s]);
-   if(c.fx.wa>0)o.push(['estaleiro',35*c.fx.wa*(b.estaleiro?.4:1)])}}
+   if(cWa(c)>0)o.push(['estaleiro',35*cWa(c)*(b.estaleiro?.4:1)])}}
  if(all&&!b.quartel&&c.pop>25)o.push(['quartel',55]);
  if(all&&(b.muralha||0)<3&&c.pop>50)o.push(['muralha',p.mil*.4]);// muralha: jogadores constroem à mão
  o.sort((a,z)=>z[1]-a[1]);
@@ -652,8 +660,11 @@ function applyCmd(kid,c){const k=G.K[kid];if(!k||!k.alive||G.over)return;const s
  case'auto':k.auto=c.v?1:0;break;
  case'exp':k.exp=c.v?1:0;break;
  case'rename':{const nm=clean(c.name,18);if(city&&nm){city.n=nm;G.ov++}break}
+ case'demol':{const B=BLD[c.b];if(!city||!B||!city.b[c.b])return;city.b[c.b]--;if(!city.b[c.b])delete city.b[c.b];const rf={};for(const r in B.c)rf[r]=Math.floor(B.c[r]*.3);for(const r in rf){st[r]+=rf[r];L(k,r,'Demolição',rf[r])}
+  if(c.b=='estaleiro'||c.b=='muralha')G.terr=1;msg(kid,`${city.n}: ${B.n} demolido (devolvidos 30% dos materiais)`);break}
+ case'wl':{if(!city||!BLD[c.b])return;city.wl=city.wl||{};if(c.n==null||c.n<0)delete city.wl[c.b];else city.wl[c.b]=Math.max(0,Math.floor(c.n));break}
  case'build':{const B=BLD[c.b];if(!city||!B)return;if(city.q.length>=3)return msg(kid,'Fila cheia (máx. 3)');
-  if(B.rq&&!B.rq(city))return msg(kid,'Requisito do terreno não atendido');if(!afford(st,B.c))return msg(kid,'Recursos insuficientes');
+  if(B.rq&&!B.rq(city))return msg(kid,c.b=='estaleiro'?'É preciso ter água (mar, costa ou lago) dentro da área da cidade':'Requisito do terreno não atendido');if(!afford(st,B.c))return msg(kid,'Recursos insuficientes');
   spend(k,B.c,1,'Construções');city.q.push({b:c.b,l:B.d});break}
  case'cancel':{if(!city||!city.q[c.i])return;const q=city.q.splice(c.i,1)[0];for(const r in BLD[q.b].c){st[r]+=BLD[q.b].c[r]*.5;L(k,r,'Construções',BLD[q.b].c[r]*.5)}break}
  case'research':{const t=TECH[c.t];if(!t||k.res||!canRes(k,c.t))return;if(!afford(st,t.c))return msg(kid,'Recursos insuficientes');spend(k,t.c,1,'Pesquisa');k.res={t:c.t,l:t.d};break}
@@ -662,7 +673,7 @@ function applyCmd(kid,c){const k=G.K[kid];if(!k||!k.alive||G.over)return;const s
   if(city.pop-U.p*n<10)return msg(kid,'População insuficiente');spend(k,U.c,n,'Recrutamento');city.pop-=U.p*n;
   const a=G.A.find(a=>a.k==kid&&a.x==city.x&&a.y==city.y&&!a.path.length&&!!a.u.colono==!!U.civ);
   if(a)a.u[c.u]=(a.u[c.u]||0)+n;else newArmy(kid,city.x,city.y,{[c.u]:n});if(!k.ai)msg(kid,`${n} ${U.n} treinado(s) em ${city.n}`);break}
- case'move':{if(!army)return;army.auto=0;army.rpn=0;army.rp=0;const p=astar(army.x,army.y,c.x|0,c.y|0,mc(kid));if(!p){const K=G.K[kid],hs=G.C.some(c=>c.k==kid&&c.b.estaleiro);return msg(kid,!K.tech.barcos||!hs?'Caminho impossível. Para cruzar a água: pesquise Barcos e construa um Estaleiro; as tropas embarcam saindo da cidade do estaleiro.':'Caminho impossível (não dá para desembarcar em montanha).')}army.path=p;army.pr=0;army.goal=[c.x|0,c.y|0];break}
+ case'move':{if(!army)return;army.auto=0;army.rpn=0;army.rp=0;const p=astar(army.x,army.y,c.x|0,c.y|0,mc(kid));if(!p){const K=G.K[kid],hs=G.C.some(c=>c.k==kid&&c.b.estaleiro);return msg(kid,!K.tech.barcos||!hs?'Caminho impossível. Para cruzar a água: pesquise Barcos e construa um Estaleiro; as tropas embarcam pela costa da cidade do estaleiro.':'Caminho impossível: o destino precisa ter acesso por terra ou por uma costa sem montanha, e o barco sai da costa de uma cidade sua com Estaleiro.')}army.path=p;army.pr=0;army.goal=[c.x|0,c.y|0];break}
  case'stance':case'fmt':if(army&&FORM[c.f])army.fm=c.f;break;
  case'form':{if(!army)return;const pool=G.A.filter(o=>o.k==kid&&o.x==army.x&&o.y==army.y&&!o.path.length&&!isCiv(o));if(!pool.includes(army))pool.unshift(army);
   const tot={};for(const o of pool)for(const t in o.u)tot[t]=(tot[t]||0)+o.u[t];
@@ -695,8 +706,8 @@ function applyCmd(kid,c){const k=G.K[kid];if(!k||!k.alive||G.over)return;const s
   else if(G.rel[f.f][kid]==0){G.rel[f.f][kid]=G.rel[kid][f.f]=2;log(`🤝 ${A.name} e ${k.name} formaram uma aliança`)}break}}}
 
 // ---- expansão autônoma (estilo WorldBox): cidades cheias mandam colonos fundar vilas ----
-function autoExpand(k){if(!k.exp||k.starve||(k.inc.comida||0)<0||G.day-k.lastExp<135||armiesOf(k.id).some(a=>a.auto))return;
- const cs=citiesOf(k.id);if(cs.length>=15)return;const c=cs.filter(c=>c.pop>=45&&c.pop>=c.hous*.8).sort((a,b)=>b.pop-a.pop)[0];if(!c)return;
+function autoExpand(k){if(!k.exp||k.starve||(k.inc.comida||0)<0||G.day-k.lastExp<240||armiesOf(k.id).some(a=>a.auto))return;
+ const cs=citiesOf(k.id);if(cs.length>=15)return;const c=cs.filter(c=>c.pop>=60&&c.pop>=c.hous*.85).sort((a,b)=>b.pop-a.pop)[0];if(!c)return;
  const s=findSite(k.id);if(!s)return;const p=astar(c.x,c.y,s[0],s[1],mc(k.id));if(!p)return;
  c.pop-=8;const fc=Math.min(30,k.st.comida);k.st.comida-=fc;L(k,'comida','Colonos',-fc);k.lastExp=G.day;const a=newArmy(k.id,c.x,c.y,{colono:1});a.auto=1;a.tg=s;a.path=p;
  if(!k.ai)msg(k.id,`👣 Colonos partiram de ${c.n} para fundar uma nova vila`)}
@@ -1325,7 +1336,7 @@ P.eco=()=>{const k=myK(),eb=k.eb||{};let h=`<h3>Economia</h3><small>Produção �
   ${pos.length?`<div class=ecog>${pos.map(row).join('')}</div>`:''}${neg.length?`<div class=ecog>${neg.map(row).join('')}</div>`:''}${!L.length?'<small>Sem movimento.</small>':''}</div>`}
  const cs=citiesOf(NET.me);
  h+=`<h4>Produção por cidade (hoje)</h4><table><tr><td></td><td>🌾</td><td>🪵</td><td>🪨</td><td>⛏️</td><td>🪙</td></tr>`+cs.map(c=>{const e=c.emp||{},T=k.tech,mf=T.rotacao?1.25:1,mr=T.ferramentas?1.25:1,mg=T.cunhagem?1.25:1;
-  const v=[(e.fazenda*.26*c.fx.f+e.estaleiro*.2*c.fx.wa)*mf-c.pop*.1,e.madeireira*.15*c.fx.w*mr,e.pedreira*.1*c.fx.s*mr,(e.mina*.07*c.fx.i+e.pedreira*.015)*mr,c.pop*k.tax*.1*mg];
+  const v=[(e.fazenda*.26*c.fx.f+e.estaleiro*.2*cWa(c))*mf-c.pop*.1,e.madeireira*.15*c.fx.w*mr,e.pedreira*.1*c.fx.s*mr,(e.mina*.07*c.fx.i+e.pedreira*.015)*mr,c.pop*k.tax*.1*mg];
   return`<tr><td><small>${c.cap?'★':''}${c.n}</small></td>${v.map((x,i)=>`<td class=${x>=0?(i?'':'up'):'dn'}><small>${x>=0&&!i?'+':''}${(x||0).toFixed(1)}</small></td>`).join('')}</tr>`}).join('')+`</table><small>🌾 já descontado o que a própria cidade come. 🪙 = impostos.</small>`;
  return h};
 P.cidades=()=>`<h3>Cidades</h3>`+citiesOf(NET.me).map(c=>`<div class=card>${NV(`${c.cap?'★ ':''}${c.n}`,'cidade',c.id,'lnk')}
@@ -1351,7 +1362,10 @@ P.cidade=()=>{const c=G.C.find(x=>x.id==UI.city);if(!c)return'Cidade não existe
  if(ct=='geral'){h+=`<div class=row><input id=cren value="${c.n}" maxlength=18 style="width:150px"><button data-act="ren:${c.id}">✎ Renomear</button></div>`;
  if(c.sg)h+=`<p class=warn>⚔ Sob cerco de ${G.K[c.sk]?.name||'inimigos'}: ${Math.round(clamp(1-c.def/defMax(c),0,1)*100)}% tomada</p>`;
  if(c.pop>=c.hous-.5)h+=`<p class=warn>🏠 Moradia cheia: construa Casas para a cidade crescer.</p>`;
- h+=`<h4>Edifícios e trabalhadores (${Math.floor(c.idle)} ociosos)</h4><table>`+Object.keys(BLD).filter(b=>c.b[b]).map(b=>`<tr><td>${BLD[b].n} ×${c.b[b]}</td><td>${BLD[b].j?`${Math.floor(c.emp[b]||0)}/${c.b[b]*BLD[b].j} trab.`:''}</td></tr>`).join('')+'</table>';
+ h+=`<h4>Edifícios e trabalhadores (${Math.floor(c.idle)} ociosos)</h4><small>− / + limita quantos trabalham em cada tipo (o resto vai para os outros); A volta ao automático. 🗑 demole uma unidade e devolve 30% dos materiais.</small><table>`+Object.keys(BLD).filter(b=>c.b[b]).map(b=>{const mx=c.b[b]*BLD[b].j,lim=c.wl&&c.wl[b]!=null?c.wl[b]:null,st=Math.max(1,Math.round(BLD[b].j/2));
+  return`<tr><td>${BLD[b].n} ×${c.b[b]}</td><td>${BLD[b].j?`${Math.floor(c.emp[b]||0)}/${lim==null?mx:Math.min(lim,mx)} trab.${lim!=null?' <small>(limite)</small>':''}`:''}</td>
+  <td style="white-space:nowrap">${BLD[b].j?`<button class=sm data-act="wl:${c.id}:${b}:${Math.max(0,(lim==null?mx:Math.min(lim,mx))-st)}">−</button><button class=sm data-act="wl:${c.id}:${b}:${Math.min(mx,(lim==null?mx:lim)+st)}">+</button><button class=sm data-act="wl:${c.id}:${b}:-1">A</button>`:''}
+  <button class="sm${UI.dm==c.id+b?' on':''}" data-act="dm:${c.id}:${b}">${UI.dm==c.id+b?'Confirmar?':'🗑'}</button></td></tr>`}).join('')+'</table>';
  }
  if(c.q.length)h+=`<h4>Em construção</h4>`+c.q.map((q,i)=>`<div class=row>${i?'⏳':'🔨'} ${BLD[q.b].n} · ${q.l} dias ${q.auto?'<small>(auto)</small>':''} ${BT('✕',{a:'cancel',city:c.id,i},0,'sm')}</div>`).join('');
  if(ct=='geral')return h+`<p class=hint>👉 Use as abas acima para construir e treinar tropas nesta cidade.</p>`;
@@ -1469,6 +1483,8 @@ function initUI(){
    else if(t=='mt'){UI.mt=a;UI.pk=null;renderPanel(1)}
    else if(t=='cgo'){const[,id,sub]=d.act.split(':');UI.ct=sub=='atacar'?'geral':sub;openTab('cidade',+id)}
    else if(t=='desel'){UI.army=null;UI.sel=null;renderInfo()}
+   else if(t=='wl'){const[,id,b,n]=d.act.split(':');send({a:'wl',city:+id,b,n:+n});setTimeout(()=>renderPanel(1),150)}
+   else if(t=='dm'){const[,id,b]=d.act.split(':');if(UI.dm==id+b){UI.dm=null;send({a:'demol',city:+id,b})}else{UI.dm=id+b;setTimeout(()=>{if(UI.dm==id+b){UI.dm=null;renderPanel(1)}},4000)}setTimeout(()=>renderPanel(1),150)}// demolir pede confirmação
    else if(t=='ren'){send({a:'rename',city:+a,name:$('#cren').value});setTimeout(()=>renderPanel(1),150)}
    else if(t=='form'){const u={};document.querySelectorAll('[id^=fu_]').forEach(i=>{if(+i.value>0)u[i.id.slice(3)]=+i.value});send({a:'form',army:+a,u,f:'linha'});setTimeout(()=>renderPanel(1),150)}
    else if(t=='settle'){send({a:'settle',army:+a,name:$('#vname').value});setTimeout(()=>renderPanel(1),150)}}});
