@@ -560,7 +560,7 @@ function econ(k){
   for(const r in P)for(const q in P[r]){st[r]+=P[r][q];L(k,r,q,P[r][q])}
   if(c.mt==null)c.mt=G.day+90+c.id%10;else if(G.day>=c.mt){upkeep(k,c);c.mt=G.day+60}// 1ª manutenção 90 dias depois; depois a cada 60
   if(e.ferreiro>0){// cada trabalhador forja 0,25 peça/dia (1 ferro cada); 30% vira armadura enquanto faltar armadura para as tropas
-   const cap=Math.min(e.ferreiro*.25*mr*cm,Math.max(0,st.ferro||0)),ar=armor(k.id)<1?cap*.3:0,a=cap-ar;
+   const cap=Math.min(e.ferreiro*.25*mr*cm,Math.max(0,(st.ferro||0)-30))/* guarda 30 de ferro para obras e tecnologias */,ar=armor(k.id)<1?cap*.3:0,a=cap-ar;
    if(cap>0){st.ferro-=cap;st.armas=(st.armas||0)+a;st.armaduras=(st.armaduras||0)+ar;L(k,'ferro','Ferreiros',-cap);L(k,'armas','Ferreiros',a);L(k,'armaduras','Ferreiros',ar)}}
   st.comida-=c.pop*.1;L(k,'comida','População',-c.pop*.1);
   if(c.tq&&c.tq.length&&--c.tq[0].l<=0)trainDone(k,c,c.tq.shift());
@@ -593,7 +593,7 @@ function trade(){for(const k of G.K)k.tr={};
    if(ARMS.includes(r)&&!armsOK(s.id,d.id))continue;
    const sur=(s.st[r]||0)-need(s,r)*(ARMS.includes(r)?1.2:1.5),def=need(d,r)-(d.st[r]||0);if(sur<=0||def<=0)continue;
    const tf=tariff(d.id,s.id);let q=Math.min(sur*.05,def*.1,3*mult)*Math.max(0,1-tf*1.4);q=Math.min(q,d.st.ouro/MB[r]);if(q<.01)continue;
-   const cu=q*MB[r]*tf;if(cu>0){d.st.ouro+=cu;L(d,'ouro','Alfândega (imposto de importação)',cu);td.alf=(td.alf||0)+cu}
+   const cu=q*MB[r]*tf;if(cu>0){d.st.ouro+=cu;s.st.ouro-=cu;L(d,'ouro','Alfândega (imposto de importação)',cu);L(s,'ouro','Impostos pagos a outros reinos',-cu);td.alf=(td.alf||0)+cu}/* quem vende paga o imposto ao importador */
    s.st[r]-=q;d.st[r]+=q;d.st.ouro-=q*MB[r];s.st.ouro+=q*MB[r];L(s,r,'Exportação',-q);L(d,r,'Importação',q);L(s,'ouro','Vendas a outros reinos',q*MB[r]);L(d,'ouro','Compras de outros reinos',-q*MB[r]);ts[r]=(ts[r]||0)-q;td[r]=(td[r]||0)+q}
   for(const[k,t]of[[a,ta],[b,tb]]){const g=(.3+.15*mkts(k.id)+.4*(G.P||[]).filter(p=>p.k==k.id&&(p.h==a.id||p.h==b.id)).length)*(k.tech.estradas?1.05:1)*(k.tech.cunhagem?1.05:1);k.st.ouro+=g;t.ouro=g;L(k,'ouro','Comércio exterior',g)}}}
 
@@ -1386,7 +1386,7 @@ function stockTab(c){const k=myK(),me=NET.me,n=troops(me),e=c.emp||{},T=k.tech,v
  const dl=r=>{const v=k.inc[r]||0;return`<td class=${v>=0?'up':'dn'}>${v>=0?'+':''}${v.toFixed(2)}/dia</td>`};
  let h=`<h4>${RI.armas} Armas</h4><table><tr><td>Em estoque</td><td><b>${fm(k.st.armas||0)}</b></td>${dl('armas')}</tr></table><small>Cada soldado treinado usa 1 arma (catapultas e canhões não). Sem armas não há como treinar tropas. Dispensar soldados numa cidade sua devolve as armas.</small>`;
  h+=`<h4>${RI.armaduras} Armaduras</h4><table><tr><td>Em estoque</td><td><b>${fm(k.st.armaduras||0)}</b></td>${dl('armaduras')}</tr><tr><td>Para proteger todas as tropas</td><td>${fm(n)}</td><td></td></tr><tr><td>Bônus de vida</td><td class=up>+${Math.round(armor(me)*10)}%</td><td></td></tr>${((eb.armaduras||{})['Perdidas em batalha']||0)<-.005?`<tr><td>Perdidas com soldados mortos</td><td class=dn>${eb.armaduras['Perdidas em batalha'].toFixed(2)}/dia</td><td></td></tr>`:''}</table><small>Soldado com armadura que morre leva a armadura junto.</small>`;
- h+=`<h4>${icon('icones/ed_ferreiro_24x24',20)} Ferreiro desta cidade</h4>`+(c.b.ferreiro?`<p>${c.b.ferreiro} ferreiro(s) · ${e.ferreiro||0} trabalhadores<br>Forja até ${cap.toFixed(2)} peças/dia, 1 ${RI.ferro} cada. 30% viram armaduras enquanto faltar armadura para as tropas.</p>`:'<p><small>Sem Ferreiro. Construa um na aba Construir.</small></p>');
+ h+=`<h4>${icon('icones/ed_ferreiro_24x24',20)} Ferreiro desta cidade</h4>`+(c.b.ferreiro?`<p>${c.b.ferreiro} ferreiro(s) · ${e.ferreiro||0} trabalhadores<br>Forja até ${cap.toFixed(2)} peças/dia, 1 ${RI.ferro} cada (deixa 30 ${RI.ferro} guardados). 30% viram armaduras enquanto faltar armadura para as tropas.</p>`:'<p><small>Sem Ferreiro. Construa um na aba Construir.</small></p>');
  const tr=k.tr||{},v=[],cp=[];for(const o in tr)for(const r of ARMS){const q=tr[o][r]||0;if(q<-.005)v.push(`${KN(G.K[o])} ${RI[r]}${(-q).toFixed(2)}`);else if(q>.005)cp.push(`${KN(G.K[o])} ${RI[r]}${q.toFixed(2)}`)}
  h+=`<h4>Comércio de armas (hoje)</h4><p><small>Vende: ${v.join(', ')||'ninguém'}<br>Compra: ${cp.join(', ')||'ninguém'}</small></p>`;
  const ea=G.ea&&G.ea[me]?G.K.filter(o=>G.ea[me][o.id]):[];h+=`<p><small>${icon('icones/embargo_armas_16x16')} Não vende armas nem armaduras a: ${ea.map(KN).join(', ')||'ninguém'} (mude na aba Reinos)</small></p>`;
@@ -1459,7 +1459,7 @@ P.eco=()=>{const k=myK(),eb=k.eb||{};let h=`<h3>Economia</h3><small>Produção �
   <small>Produção <b class=up>+${P.toFixed(1)}</b> · Consumo <b class=dn>−${C.toFixed(1)}</b> · Saldo <b class=${S>=0?'up':'dn'}>${S>=0?'+':''}${S.toFixed(1)}/dia</b>${S<-.05&&st>0?` · <span class=dn>acaba em ~${Math.ceil(st/-S)} dias</span>`:''}</small>
   ${pos.length?`<div class=ecog>${pos.map(row).join('')}</div>`:''}${neg.length?`<div class=ecog>${neg.map(row).join('')}</div>`:''}${!L.length?'<small>Sem movimento.</small>':''}</div>`}
  const cs=citiesOf(NET.me);
- h+=`<h4>Produção por cidade (hoje)</h4><table><tr><td></td>${['comida','madeira','pedra','ferro','armas','armaduras','ouro'].map(r=>`<td>${RI[r]}</td>`).join('')}</tr>`+cs.map(c=>{const e=c.emp||{},T=k.tech,vm=k.sus!=null?.75:1,mf=(T.rotacao?1.08:1)*vm,mr=(T.ferramentas?1.06:1)*vm,mg=(T.cunhagem?1.05:1)*vm,cm=.5+.5*(c.cons??1),fc=Math.min((e.ferreiro||0)*.25*mr*cm,Math.max(0,k.st.ferro)),far=armor(NET.me)<1?fc*.3:0,fa=fc-far;
+ h+=`<h4>Produção por cidade (hoje)</h4><table><tr><td></td>${['comida','madeira','pedra','ferro','armas','armaduras','ouro'].map(r=>`<td>${RI[r]}</td>`).join('')}</tr>`+cs.map(c=>{const e=c.emp||{},T=k.tech,vm=k.sus!=null?.75:1,mf=(T.rotacao?1.08:1)*vm,mr=(T.ferramentas?1.06:1)*vm,mg=(T.cunhagem?1.05:1)*vm,cm=.5+.5*(c.cons??1),fc=Math.min((e.ferreiro||0)*.25*mr*cm,Math.max(0,k.st.ferro-30)),far=armor(NET.me)<1?fc*.3:0,fa=fc-far;
   const v=[(e.fazenda*.26*c.fx.f+e.estaleiro*.2*cWa(c))*mf*cm-c.pop*.1,e.madeireira*.15*c.fx.w*mr*cm,e.pedreira*.1*c.fx.s*mr*cm,(e.mina*.07*c.fx.i+e.pedreira*.015)*mr*cm-fc,fa,far,c.pop*k.tax*.1*mg];
   return`<tr><td><small>${c.cap?'★':''}${c.n}</small></td>${v.map((x,i)=>`<td class=${x>=0?(i?'':'up'):'dn'}><small>${x>=0&&!i?'+':''}${(x||0).toFixed(1)}</small></td>`).join('')}</tr>`}).join('')+`</table><small>🌾 já descontado o que a própria cidade come. Ferreiros gastam 1 ferro por peça. Ouro = impostos.</small>`;
  return h};
