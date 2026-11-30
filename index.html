@@ -558,7 +558,7 @@ function econ(k){
  for(const a of G.A)if(a.k==k.id)for(const u in a.u){const g=a.u[u]*UN[u].up,f=UN[u].civ?0:a.u[u]*.05;st.ouro-=g;st.comida-=f;L(k,'ouro','Manutenção do exército',-g);L(k,'comida','Exército',-f)}
  {const n=troops(k.id);if(n>0&&st.armas>0){const w=Math.min(st.armas,n*.2*.003);st.armas-=w;L(k,'armas','Desgaste no exército',-w)}}
  k.starve=st.comida<0;if(k.starve)st.comida=0;
- k.broke=st.ouro<0;if(k.broke){st.ouro=0;for(const a of G.A)if(a.k==k.id)for(const u in a.u)a.u[u]*=.99}
+ k.broke=st.ouro<0;if(k.broke){st.ouro=0;let dd=0;for(const a of G.A)if(a.k==k.id)for(const u in a.u){if(!UN[u].civ)dd+=a.u[u]*.01;a.u[u]*=.99}armsLost(k.id,dd,'Desertores (sem ouro)')}
  for(const c of cs){c.hous=20+(c.b.casa||0)*12*(Tt.ruas?1.25:1);
   if(k.starve)c.pop=Math.max(5,c.pop*.992);
   else if(c.pop<c.hous){const g=(.003+.007*(1-k.tax*1.6))*(Tt.ruas?1.2:1)*(Tt.estradas?1.1:1)*(MAP.t[c.y*G.W+c.x]==T.PA?.9:1);c.pop=Math.min(c.hous,c.pop*(1+g)+.03)}
@@ -608,8 +608,10 @@ function str(a,i,rangedOnly){let p=0;const t=MAP.t[i],F=FORM[a.fm]||FORM.linha,c
  for(const u in a.u){const U=UN[u],c=CLS[u];if(c!='civ')cl.add(c);if(rangedOnly&&!isR(u))continue;let v=a.u[u]*(U.a*.6+U.df*.4);
   if(u=='cavalaria'&&t==T.CA)v*=1.02;if(c=='rng'&&(t==T.FL||t==T.CL))v*=1.02;p+=v*(F.m[c]||1)*(F.m.all||1)}
  return p*(1+.07*Math.max(0,cl.size-1))*(1+.1*equip(a.k))}// armas combinadas: +7% por tipo extra
-function hurt(a,d){let hp=0;for(const u in a.u)hp+=a.u[u]*UN[u].hp;if(hp<=0)return;const fr=Math.min(.6,d/hp);
- for(const u in a.u){a.u[u]*=1-fr;if(a.u[u]<.3)delete a.u[u]}}
+// soldados armados que morrem levam a arma junto (1 arma para cada 5 soldados, na fração armada)
+function armsLost(kid,dead,why){const k=G.K[kid];if(!k||dead<=0||!(k.st.armas>0))return;const q=Math.min(k.st.armas,dead*.2*equip(kid));k.st.armas-=q;L(k,'armas',why,-q)}
+function hurt(a,d){let hp=0;for(const u in a.u)hp+=a.u[u]*UN[u].hp;if(hp<=0)return;const fr=Math.min(.6,d/hp);let dead=0;
+ for(const u in a.u){const b=a.u[u];a.u[u]*=1-fr;if(a.u[u]<.3)delete a.u[u];if(!UN[u].civ)dead+=b-(a.u[u]||0)}armsLost(a.k,dead,'Perdidas em batalha')}
 function battle(a,b){const ia=a.y*G.W+a.x,ib=b.y*G.W+b.x,r=()=>.85+Math.random()*.3,bon=(x,i)=>OWN[i]==x.k?1+TER[MAP.t[i]].df:1;
  const sa=str(a,ia)*bon(a,ia)*r(),sb=str(b,ib)*bon(b,ib)*r();
  a.f=b.f=1;a.foe=b.id;b.foe=a.id;hurt(a,sb*.25);hurt(b,sa*.25);
@@ -1363,7 +1365,7 @@ const fmc=n=>{const a=Math.abs(n);return a>=1e4?Math.round(n/1e3)+'k':a>=1e3?(n/
 // aba Estoque da cidade: armas do reino e a forja desta cidade
 function stockTab(c){const k=myK(),me=NET.me,n=troops(me),nd=n*.2,e=c.emp||{},T=k.tech,vm=k.sus!=null?.75:1,mr=(T.ferramentas?1.06:1)*vm,fa=(e.ferreiro||0)*.06*mr,eb=(k.eb||{}).armas||{};
  let h=`<h4>${RI.armas} Armas do reino</h4><table><tr><td>Em estoque</td><td><b>${fm(k.st.armas||0)}</b></td></tr><tr><td>Por dia</td><td class=${(k.inc.armas||0)>=0?'up':'dn'}>${(k.inc.armas||0)>=0?'+':''}${(k.inc.armas||0).toFixed(2)}</td></tr>
- <tr><td>Para armar todas as tropas</td><td>${fm(nd)} <small>(${fm(n)} soldados)</small></td></tr><tr><td>Bônus de força</td><td class=up>+${Math.round(equip(me)*10)}%</td></tr></table>`;
+ <tr><td>Para armar todas as tropas</td><td>${fm(nd)} <small>(${fm(n)} soldados)</small></td></tr><tr><td>Bônus de força</td><td class=up>+${Math.round(equip(me)*10)}%</td></tr>${(eb['Perdidas em batalha']||0)<-.005?`<tr><td>Perdidas com soldados mortos</td><td class=dn>${eb['Perdidas em batalha'].toFixed(2)}/dia</td></tr>`:''}</table><small>Cada soldado armado que morre leva a arma junto.</small>`;
  h+=`<h4>${icon('icones/ed_ferreiro_24x24',20)} Ferreiro desta cidade</h4>`+(c.b.ferreiro?`<p>${c.b.ferreiro} ferreiro(s) · ${e.ferreiro||0} trabalhadores<br>Faz ${fa.toFixed(2)} ${RI.armas}/dia e gasta ${(fa*2).toFixed(2)} ${RI.ferro}/dia</p>`:'<p><small>Sem Ferreiro. Construa um na aba Construir.</small></p>');
  const tr=k.tr||{},v=[],cp=[];for(const o in tr){const q=tr[o].armas||0;if(q<-.005)v.push(`${KN(G.K[o])} ${(-q).toFixed(2)}/dia`);else if(q>.005)cp.push(`${KN(G.K[o])} ${q.toFixed(2)}/dia`)}
  h+=`<h4>Comércio de armas (hoje)</h4><p><small>Vende: ${v.join(', ')||'ninguém'}<br>Compra: ${cp.join(', ')||'ninguém'}</small></p>`;
