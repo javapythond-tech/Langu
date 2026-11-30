@@ -180,14 +180,14 @@ canhao:{n:'Canhão',k:'mil',c:{ouro:200,ferro:80},d:45,rq:['balestra','catapulta
 
 // Unidades: a=ataque df=defesa hp=vida sp=velocidade sg=cerco p=população up=manutenção(ouro/dia)
 const UN={
-colono:{n:'Colonos',a:0,df:1,hp:4,sp:1,sg:0,c:{ouro:40,comida:40,madeira:20},p:8,up:0,civ:1},
-mercador:{n:'Mercador',a:0,df:1,hp:4,sp:1.2,sg:0,c:{ouro:60,madeira:30},p:2,up:0,civ:1,rq:'entrepostos'},
-espadachim:{n:'Espadachim',a:3,df:3,hp:10,sp:1,sg:.3,c:{ouro:10,armas:1},p:1,up:.03},
-arqueiro:{n:'Arqueiro',a:4,df:1.5,hp:8,sp:1,sg:.2,c:{ouro:10,madeira:2,armas:1},p:1,up:.03,rq:'arqueiros'},
-cavalaria:{n:'Cavalaria',a:5,df:3,hp:14,sp:1.7,sg:.2,c:{ouro:22,comida:10,armas:1},p:1,up:.06,rq:'cavalaria'},
-balestra:{n:'Balestreiro',a:6,df:2,hp:9,sp:.9,sg:.3,c:{ouro:16,armas:1},p:1,up:.05,rq:'balestra'},
-catapulta:{n:'Catapulta',a:2,df:1,hp:15,sp:.5,sg:5,c:{ouro:30,madeira:30,pedra:10},p:3,up:.1,rq:'catapulta'},
-canhao:{n:'Canhão',a:9,df:1,hp:15,sp:.5,sg:10,c:{ouro:60,ferro:15},p:3,up:.15,rq:'canhao'}};
+colono:{n:'Colonos',a:0,df:1,hp:4,sp:1,sg:0,c:{ouro:40,comida:40,madeira:20},t:6,p:8,up:0,civ:1},
+mercador:{n:'Mercador',a:0,df:1,hp:4,sp:1.2,sg:0,c:{ouro:60,madeira:30},t:6,p:2,up:0,civ:1,rq:'entrepostos'},
+espadachim:{n:'Espadachim',a:3,df:3,hp:10,sp:1,sg:.3,c:{ouro:10,armas:1},t:8,p:1,up:.03},
+arqueiro:{n:'Arqueiro',a:4,df:1.5,hp:8,sp:1,sg:.2,c:{ouro:10,madeira:2,armas:1},t:10,p:1,up:.03,rq:'arqueiros'},
+cavalaria:{n:'Cavalaria',a:5,df:3,hp:14,sp:1.7,sg:.2,c:{ouro:22,comida:10,armas:1},t:14,p:1,up:.06,rq:'cavalaria'},
+balestra:{n:'Balestreiro',a:6,df:2,hp:9,sp:.9,sg:.3,c:{ouro:16,armas:1},t:12,p:1,up:.05,rq:'balestra'},
+catapulta:{n:'Catapulta',a:2,df:1,hp:15,sp:.5,sg:5,c:{ouro:30,madeira:30,pedra:10},t:20,p:3,up:.1,rq:'catapulta'},
+canhao:{n:'Canhão',a:9,df:1,hp:15,sp:.5,sg:10,c:{ouro:60,ferro:15},t:25,p:3,up:.15,rq:'canhao'}};
 
 // Classes de tropa e formações (m = multiplicadores de força por classe; sp = velocidade)
 const CLS={colono:'civ',espadachim:'inf',arqueiro:'rng',balestra:'rng',cavalaria:'cav',catapulta:'sie',canhao:'sie'};
@@ -487,6 +487,10 @@ function newGame(o){
   G.rel.push(Array(n).fill(0));G.emb.push(Array(n).fill(0));G.ea.push(Array(n).fill(0))});
  initDerived();computeOwner();log('📜 Cada reino deve escolher onde fundar sua capital.')}
 function initDerived(){ROAD=new Uint8Array(G.W*G.H);for(const i of G.roads)ROAD[i]=1}
+// treino: lote leva o tempo da unidade + 25% por soldado extra; um lote por vez em cada cidade
+const trainDays=(u,n)=>Math.round(UN[u].t*(1+(n-1)*.25));
+function trainDone(k,c,q){const U=UN[q.u],a=q.u=='mercador'?null:G.A.find(a=>a.k==k.id&&a.x==c.x&&a.y==c.y&&!a.path.length&&!!a.u.colono==!!U.civ&&!a.u.mercador);
+ if(a)a.u[q.u]=(a.u[q.u]||0)+q.n;else newArmy(k.id,c.x,c.y,{[q.u]:q.n});if(!k.ai)msg(k.id,`${q.n} ${U.n} treinado(s) em ${c.n}`)}
 function foundCity(k,x,y,name){const c={id:G.nid++,k,x,y,n:clean(name,18)||CN[G.ni++%CN.length],pop:10,b:{},q:[],def:5,cap:0,fx:calcFx(x,y),hous:20,emp:{},idle:0,rd:0,sg:0};G.C.push(c);return c}
 function newArmy(k,x,y,u){const a={id:G.nid++,k,x,y,u:{...u},path:[],pr:0,f:0,fm:'linha',goal:null,foe:0};G.A.push(a);return a}
 function calcFx(x,y){let n=0,f=0,w=0,s=0,i=0,wa=0;
@@ -559,6 +563,7 @@ function econ(k){
    const cap=Math.min(e.ferreiro*.25*mr*cm,Math.max(0,st.ferro||0)),ar=armor(k.id)<1?cap*.3:0,a=cap-ar;
    if(cap>0){st.ferro-=cap;st.armas=(st.armas||0)+a;st.armaduras=(st.armaduras||0)+ar;L(k,'ferro','Ferreiros',-cap);L(k,'armas','Ferreiros',a);L(k,'armaduras','Ferreiros',ar)}}
   st.comida-=c.pop*.1;L(k,'comida','População',-c.pop*.1);
+  if(c.tq&&c.tq.length&&--c.tq[0].l<=0)trainDone(k,c,c.tq.shift());
   if(c.q.length&&--c.q[0].l<=0){const q=c.q.shift();c.b[q.b]=(c.b[q.b]||0)+1;if(rad(c)!=c.lr){c.lr=rad(c);G.terr=1}if(!k.ai&&!q.auto)msg(k.id,`${c.n}: ${BLD[q.b].n} concluído`)}}
  for(const a of G.A)if(a.k==k.id)for(const u in a.u){const g=a.u[u]*UN[u].up,f=UN[u].civ?0:a.u[u]*.05;st.ouro-=g;st.comida-=f;L(k,'ouro','Manutenção do exército',-g);L(k,'comida','Exército',-f)}
  {const n=troops(k.id);if(n>0&&st.armaduras>0){const w=Math.min(st.armaduras,n*armor(k.id)*.001);st.armaduras-=w;L(k,'armaduras','Desgaste no exército',-w)}}
@@ -663,7 +668,7 @@ function sieges(){
   else{c.sg=0;if(G.day-(c.sgl||-99)>3)c.def=Math.min(M,c.def+M*.015)}}}// só se recupera 3 dias depois do cerco acabar
 const siegePow=a=>{let s=.1*size(a);for(const u in a.u)s+=a.u[u]*UN[u].sg;return s};
 const siegeDays=(c,pw)=>pw>0?Math.ceil(Math.max(0,c.def)/pw):Infinity;
-function capture(c,k){const o=c.k,ok=G.K[o];c.k=k;c.sg=0;c.pop*=.75;c.q=[];c.def=defMax(c)*.25;c.rd=0;
+function capture(c,k){const o=c.k,ok=G.K[o];c.k=k;c.sg=0;c.pop*=.75;c.q=[];c.tq=[];c.def=defMax(c)*.25;c.rd=0;
  log(`🏰 ${G.K[k].name} conquistou ${c.n} de ${ok.name}!`);
  if(c.cap){capitalFell(o);c.cap=0;const r=citiesOf(o).sort((a,b)=>b.pop-a.pop)[0];if(r)r.cap=1}
  if(!citiesOf(o).length){ok.alive=0;G.A=G.A.filter(a=>a.k!=o);G.offers=G.offers.filter(f=>f.f!=o&&f.t!=o);log(`💀 ${ok.name} foi eliminado!`)}
@@ -703,9 +708,9 @@ function applyCmd(kid,c){const k=G.K[kid];if(!k||!k.alive||G.over)return;const s
  case'research':{const t=TECH[c.t];if(!t||k.res||!canRes(k,c.t))return;if(!afford(st,t.c))return msg(kid,'Recursos insuficientes');spend(k,t.c,1,'Pesquisa');k.res={t:c.t,l:t.d};break}
  case'recruit':{const U=UN[c.u];if(!city||!U)return;if(U.rq&&!k.tech[U.rq])return msg(kid,'Tecnologia necessária');
   if(!U.civ&&!city.b.quartel)return msg(kid,'Precisa de um Quartel nesta cidade');if(U.c.armas&&(st.armas||0)<U.c.armas*n)return msg(kid,'Faltam armas: o Ferreiro forja armas com ferro');if(!afford(st,U.c,n))return msg(kid,'Recursos insuficientes');
-  if(city.pop-U.p*n<10)return msg(kid,'População insuficiente');spend(k,U.c,n,'Recrutamento');city.pop-=U.p*n;
-  const a=c.u=='mercador'?null:G.A.find(a=>a.k==kid&&a.x==city.x&&a.y==city.y&&!a.path.length&&!!a.u.colono==!!U.civ&&!a.u.mercador);
-  if(a)a.u[c.u]=(a.u[c.u]||0)+n;else newArmy(kid,city.x,city.y,{[c.u]:n});if(!k.ai)msg(kid,`${n} ${U.n} treinado(s) em ${city.n}`);break}
+  if(city.pop-U.p*n<10)return msg(kid,'População insuficiente');if(!city.tq)city.tq=[];if(city.tq.length>=3)return msg(kid,'Fila de treino cheia (máx. 3)');
+  spend(k,U.c,n,'Recrutamento');city.pop-=U.p*n;const d=trainDays(c.u,n);city.tq.push({u:c.u,n,l:d,d});break}
+ case'cancelT':{const q=city&&city.tq&&city.tq[c.i];if(!q)return;city.tq.splice(c.i,1);const U=UN[q.u];city.pop+=U.p*q.n;for(const r in U.c){st[r]+=U.c[r]*q.n*.5;L(k,r,'Recrutamento',U.c[r]*q.n*.5)}break}
  case'move':{if(!army)return;army.auto=0;army.rpn=0;army.rp=0;const p=astar(army.x,army.y,c.x|0,c.y|0,mc(kid));if(!p){const K=G.K[kid],hs=G.C.some(c=>c.k==kid&&c.b.estaleiro);return msg(kid,!K.tech.barcos||!hs?'Caminho impossível. Para cruzar a água: pesquise Barcos e construa um Estaleiro; as tropas embarcam pela costa da cidade do estaleiro.':'Caminho impossível: o destino precisa ter acesso por terra ou por uma costa sem montanha, e o barco sai da costa de uma cidade sua com Estaleiro.')}army.path=p;army.pr=0;army.goal=[c.x|0,c.y|0];break}
  case'stance':case'fmt':if(army&&FORM[c.f])army.fm=c.f;break;
  case'form':{if(!army)return;const pool=G.A.filter(o=>o.k==kid&&o.x==army.x&&o.y==army.y&&!o.path.length&&!isCiv(o));if(!pool.includes(army))pool.unshift(army);
@@ -769,8 +774,8 @@ function aiTurn(k){const id=k.id,st=k.st,cs=citiesOf(id);if(!cs.length)return;k.
   if(G.ea){if(G.ea[o.id][id]&&!G.ea[id][o.id])applyCmd(id,{a:'embargoA',to:o.id,v:1});else if(!G.ea[o.id][id]&&G.ea[id][o.id]&&Math.random()<.15)applyCmd(id,{a:'embargoA',to:o.id,v:0})}}
  if(k.starve&&power(id)/2.4>k.pop*.25){const a=armiesOf(id).filter(a=>!isCiv(a)).sort((p,q)=>size(p)-size(q))[0];if(a)applyCmd(id,{a:'disband',army:a.id})}
  
- if(pw/2.4<8+k.pop*.1+st.ouro/150&&st.ouro>50){const c=cs.find(c=>c.b.quartel);if(c){const o=Object.keys(UN).filter(u=>!UN[u].civ&&(!UN[u].rq||k.tech[UN[u].rq])&&afford(st,UN[u].c,3));
-  if(o.length)applyCmd(id,{a:'recruit',city:c.id,u:o[Math.max(0,o.length-1-(Math.random()*3|0))],n:3})}}
+ if(pw/2.4<8+k.pop*.1+st.ouro/150&&st.ouro>50){const qc=cs.filter(c=>c.b.quartel&&(c.tq||[]).length<3),c=qc[Math.random()*qc.length|0];if(c){const n=st.ouro>600?10:st.ouro>200?5:3,o=Object.keys(UN).filter(u=>!UN[u].civ&&(!UN[u].rq||k.tech[UN[u].rq])&&afford(st,UN[u].c,n));
+  if(o.length)applyCmd(id,{a:'recruit',city:c.id,u:o[Math.max(0,o.length-1-(Math.random()*3|0))],n})}}
  let en=G.K.filter(o=>o.alive&&atWar(id,o.id));
  {const th=G.K.filter(o=>o.alive&&o.id!=id&&G.rel[id][o.id]==0&&!pnaOn(id,o.id)&&power(o.id)>pw*1.3&&!G.offers.some(f=>f.f==id&&f.t==o.id)).sort((a,b)=>power(b.id)-power(a.id))[0];if(th&&Math.random()<.06)applyCmd(id,{a:'offer',to:th.id,ty:'pna'})}
  if(k.sus==null&&k.tech.vassalagem&&Math.random()<.04){const v=G.K.find(o=>o.alive&&o.id!=id&&o.sus==null&&!vassalsOf(o.id).length&&power(o.id)<pw*.3&&!G.offers.some(f=>f.f==id&&f.t==o.id));if(v)applyCmd(id,{a:'offer',to:v.id,ty:'vas'})}
@@ -1493,9 +1498,9 @@ P.cidade=()=>{const c=G.C.find(x=>x.id==UI.city);if(!c)return'Cidade não existe
  h+=`<h4>Construir</h4><div class=grid>`+Object.entries(BLD).map(([b,B])=>{const ok=!B.rq||B.rq(c);
   return`<div class=card>${icon(`icones/ed_${b=='mercado'?'comercio':b}_24x24`,24,b=='quartel'?k.col:0)} <b>${B.n}</b><br><small>${B.t}<br>${costStr(B.c)} · ${B.d}d</small><br>${ok?BT('Construir',{a:'build',city:c.id,b},!afford(st,B.c)||c.q.length>=3,'sm'):'<small class=dn>Terreno não permite</small>'}</div>`}).join('')+'</div>';
  return h};
-function trainGrid(c){const k=myK();return`${c.b.quartel?'':`<p class=warn>${c.n} não tem Quartel: só pode formar Colonos. Construa um Quartel na aba Construir desta cidade.</p>`}<div class=grid>`+
+function trainGrid(c){const k=myK(),tq=c.tq||[];return`${c.b.quartel?'':`<p class=warn>${c.n} não tem Quartel: só pode formar Colonos. Construa um Quartel na aba Construir desta cidade.</p>`}${tq.length?`<h4>Em treinamento (${tq.length}/3)</h4>`+tq.map((q,i)=>`<div class=card>${icon(`icones/un_${UIC[q.u]||q.u}_24x24`,20,k.col)} <b>${q.n} ${UN[q.u].n}</b> <small>${i?'na fila · '+q.l+' dias':'faltam '+q.l+' dias'}</small><br>${bar(i?0:q.d-q.l,q.d)} ${BT('Cancelar',{a:'cancelT',city:c.id,i},0,'sm')}</div>`).join(''):''}<div class=grid>`+
  Object.entries(UN).filter(([u,U])=>!U.rq||k.tech[U.rq]).map(([u,U])=>{const can=U.civ||c.b.quartel;
-  return`<div class=card>${icon(`icones/un_${UIC[u]||u}_24x24`,24,k.col)} <b>${U.n}</b><br><small>${U.civ?(u=='mercador'?'Instalam entrepostos comerciais':'Fundam novas vilas'):`⚔${U.a} 🛡${U.df} ❤${U.hp} 🏃${U.sp}${U.sg>1?' 🏰'+U.sg:''}`}<br>${costStr(U.c)} 👥${U.p}</small><br>${[1,5,10].map(n=>BT('+'+n,{a:'recruit',city:c.id,u,n},!can||!afford(k.st,U.c,n)||U.civ&&n>1,'sm')).join('')}</div>`}).join('')+
+  return`<div class=card>${icon(`icones/un_${UIC[u]||u}_24x24`,24,k.col)} <b>${U.n}</b><br><small>${U.civ?(u=='mercador'?'Instalam entrepostos comerciais':'Fundam novas vilas'):`⚔${U.a} 🛡${U.df} ❤${U.hp} 🏃${U.sp}${U.sg>1?' 🏰'+U.sg:''}`}<br>${costStr(U.c)} 👥${U.p} ⏳${U.t}d</small><br>${[1,5,10].map(n=>BT('+'+n,{a:'recruit',city:c.id,u,n},!can||!afford(k.st,U.c,n)||U.civ&&n>1||tq.length>=3,'sm')).join('')}</div>`}).join('')+
  `</div>`}
 P.exer=()=>{const k=myK(),cs=citiesOf(NET.me);if(!cs.some(c=>c.id==UI.rc))UI.rc=(cs.find(c=>c.b.quartel)||cs.find(c=>c.cap)||cs[0]||{}).id;const c=G.C.find(x=>x.id==UI.rc);
  let h=`<h3>Exército</h3><h4>Treinar tropas</h4>`;
