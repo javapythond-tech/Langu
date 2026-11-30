@@ -501,13 +501,13 @@ function newArmy(k,x,y,u){const a={id:G.nid++,k,x,y,u:{...u},path:[],pr:0,f:0,fm
 function calcFx(x,y){let n=0,f=0,w=0,s=0,i=0,wa=0;
  for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){if(dx*dx+dy*dy>10)continue;const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=G.W||Y>=G.H)continue;
   const j=Y*G.W+X,t=TER[MAP.t[j]],ft=MAP.f[j];n++;f+=t.f;w+=t.w*.4+(ft==1);s+=t.s*.5+(ft==2);i+=t.i;wa+=t.wa==1}
- const R=regionFx(x,y);return{f:clamp(f/n*1.1*R.f,.2,2.5),w:clamp(w/n*3*R.w,.1,2.5),s:clamp(s/n*4*R.s,.1,2.5),i:clamp(i/n*2.5*R.i,0,2.5),wa:clamp(wa/n*3,0,2.5)}}
+ const R=regionFx(x,y);return{f:clamp(f/n*1.1*R.f,.2,2.5),w:clamp(w/n*3*R.w,.1,2.5),s:clamp(s/n*4*R.s,.1,2.5),i:clamp(i/n*3.2*R.i+Math.max(0,R.i-1)*.6,0,2.5)/* jazida: ferro até em terra plana */,wa:clamp(wa/n*3,0,2.5)}}
 // regiões: manchas grandes do mapa (~16 casas) mais ricas ou mais pobres em cada material, sorteadas pela semente do mundo.
 // Fertilidade varia pouco (×0,6–1,4); madeira e pedra muito (×0,3–1,7); ferro fica bem mais fraco fora das jazidas (~55% das regiões têm jazida, ×0,4–2,4).
 function rgnN(x,y,k){const S=16,gx=x/S,gy=y/S,x0=Math.floor(gx),y0=Math.floor(gy);let u=gx-x0,v=gy-y0;u=u*u*(3-2*u);v=v*v*(3-2*v);
  const h=(i,j)=>{let t=Math.imul(i,374761393)^Math.imul(j,668265263)^Math.imul(G.seed+k*1013,2246822519);t=Math.imul(t^(t>>>13),1274126177);return((t^(t>>>16))>>>0)/4294967296};
  return(h(x0,y0)*(1-u)+h(x0+1,y0)*u)*(1-v)+(h(x0,y0+1)*(1-u)+h(x0+1,y0+1)*u)*v}
-function regionFx(x,y){const ni=rgnN(x,y,4);return{f:.6+.8*rgnN(x,y,1),w:.3+1.4*rgnN(x,y,2),s:.3+1.4*rgnN(x,y,3),i:ni<.45?.4:.4+(ni-.45)/.55*2}}
+function regionFx(x,y){const ni=rgnN(x,y,4);return{f:.6+.8*rgnN(x,y,1),w:.3+1.4*rgnN(x,y,2),s:.3+1.4*rgnN(x,y,3),i:ni<.45?.7:.7+(ni-.45)/.55*1.8}}
 function computeOwner(){OWN=new Int8Array(G.W*G.H).fill(-1);const cs=[...G.C].sort((a,b)=>b.pop-a.pop);
  for(let r=0;r<=10;r++)for(const c of cs){const R=rad(c);if(r>R)continue;
   for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!=r||dx*dx+dy*dy>R*R+R)continue;
@@ -566,7 +566,7 @@ function econ(k){
   for(const b of JOBS.slice(1)){const v=Math.min(slot(b),w);e[b]=v;w-=v}
   const ex=Math.min(slot('fazenda')-e.fazenda,w);e.fazenda+=ex;w-=ex;c.emp=e;c.idle=w;
   const P={comida:{Fazendas:e.fazenda*FAZ*c.fx.f*mf,Pesca:e.estaleiro*.2*cWa(c)*mf},madeira:{Madeireiras:e.madeireira*.15*c.fx.w*mr},pedra:{Pedreiras:e.pedreira*.1*c.fx.s*mr},
-   ferro:{Minas:e.mina*.07*c.fx.i*mr,Pedreiras:e.pedreira*.015*mr},ouro:{Impostos:(c.pop-hl)*k.tax*.1*mg*crMul(k,c),'Comércio (edifícios)':e.mercado*.12*tr*mg}};
+   ferro:{Minas:e.mina*.15*c.fx.i*mr,Pedreiras:e.pedreira*.03*mr},ouro:{Impostos:(c.pop-hl)*k.tax*.1*mg*crMul(k,c),'Comércio (edifícios)':e.mercado*.12*tr*mg}};
   const cm=cMul(k,c);for(const r in P)for(const q in P[r])if(q!='Impostos')P[r][q]*=cm;// conservação, criminalidade e emigração
   for(const r in P)for(const q in P[r]){st[r]+=P[r][q];L(k,r,q,P[r][q])}
   if(c.mt==null)c.mt=G.day+90+c.id%10;else if(G.day>=c.mt){upkeep(k,c);c.mt=G.day+60}// 1ª manutenção 90 dias depois; depois a cada 60
@@ -626,7 +626,7 @@ function chooseBuild(k,c){if(!k.ai)return chooseBuildHuman(k,c);
  if(fi<.5&&(b.fazenda||0)*10<c.pop*.75)o.push(['fazenda',600*c.fx.f]);
  if(c.idle>3&&tot<3+c.pop/10){
   o.push(['fazenda',p.agr*(fi<1?3:fi<4?1:.4)*c.fx.f]);
-  if(c.fx.i>.05)o.push(['mina',p.ind*(st.ferro<80?2:.4)*Math.max(.3,c.fx.i)]);
+  if(c.fx.i>.05)o.push(['mina',p.ind*(st.ferro<80?3:.6)*Math.max(.3,c.fx.i)]);
   o.push(['mercado',p.com*((b.mercado||0)<3?1:.4)]);
   if(all){o.push(['madeireira',50*(st.madeira<150?1.5:.5)*c.fx.w]);o.push(['pedreira',50*(st.pedra<120?1.2:.4)*c.fx.s]);
    if(cWa(c)>0)o.push(['estaleiro',35*cWa(c)*(b.estaleiro?.4:1)])}}
@@ -1536,7 +1536,7 @@ P.eco=()=>{const k=myK(),eb=k.eb||{};let h=`<h3>Economia</h3><small>Produção �
   ${pos.length?`<div class=ecog>${pos.map(row).join('')}</div>`:''}${neg.length?`<div class=ecog>${neg.map(row).join('')}</div>`:''}${!L.length?'<small>Sem movimento.</small>':''}</div>`}
  const cs=citiesOf(NET.me);
  h+=`<h4>Produção por cidade (hoje)</h4><table><tr><td></td>${['comida','madeira','pedra','ferro','armas','armaduras','ouro'].map(r=>`<td>${RI[r]}</td>`).join('')}</tr>`+cs.map(c=>{const e=c.emp||{},T=k.tech,vm=k.sus!=null?.75:1,mf=(T.rotacao?1.08:1)*vm,mr=(T.ferramentas?1.06:1)*vm,mg=(T.cunhagem?1.05:1)*vm,cm=cMul(k,c),fc=k.st.ferro>=11?(e.ferreiro||0)*FORJA*mr*cm:0,far=fc/2,fa=fc/2;
-  const v=[(e.fazenda*FAZ*c.fx.f+e.estaleiro*.2*cWa(c))*mf*cm-c.pop*.1,e.madeireira*.15*c.fx.w*mr*cm,e.pedreira*.1*c.fx.s*mr*cm,(e.mina*.07*c.fx.i+e.pedreira*.015)*mr*cm-fc,fa,far,(c.pop-homeless(c))*k.tax*.1*mg*crMul(k,c)];
+  const v=[(e.fazenda*FAZ*c.fx.f+e.estaleiro*.2*cWa(c))*mf*cm-c.pop*.1,e.madeireira*.15*c.fx.w*mr*cm,e.pedreira*.1*c.fx.s*mr*cm,(e.mina*.15*c.fx.i+e.pedreira*.03)*mr*cm-fc,fa,far,(c.pop-homeless(c))*k.tax*.1*mg*crMul(k,c)];
   return`<tr><td><small>${c.cap?'★':''}${c.n}</small></td>${v.map((x,i)=>`<td class=${x>=0?(i?'':'up'):'dn'}><small>${x>=0&&!i?'+':''}${(x||0).toFixed(1)}</small></td>`).join('')}</tr>`}).join('')+`</table><small>🌾 já descontado o que a própria cidade come. Ferreiros gastam 1 ferro por peça. Ouro = impostos.</small>`;
  return h};
 P.cidades=()=>`<h3>Cidades</h3>`+vassalsOf(NET.me).map(v=>`<div class=card>${flagImg(v.flag)} <b>${v.name}</b> <small>vassalo (antes ${v.on||v.name})</small><br><small>${citiesOf(v.id).map(c=>`${c.cap?'★ ':''}${c.n} (${Math.floor(c.pop)})`).join(' · ')}</small></div>`).join('')+citiesOf(NET.me).map(c=>`<div class=card>${NV(`${c.cap?'★ ':''}${c.n}`,'cidade',c.id,'lnk')}
