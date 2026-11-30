@@ -474,7 +474,7 @@ function newGame(o){
  G={seed:o.seed,W:o.W,H:o.H,mt:o.mt||0,day:0,phase:'place',K:[],C:[],A:[],rel:[],emb:[],wd:{},pna:{},offers:[],log:[],roads:[],rv:0,ov:0,nid:1,ni:(o.seed%CN.length),mi:0,over:null};
  o.players.forEach((p,i)=>{
   G.K.push({id:i,name:clean(p.name,22)||'Reino '+(i+1),flag:normFlag(p.flag),col:flagCol(normFlag(p.flag)),ai:!!p.ai,alive:1,cap:clean(p.cap,18)||CN[G.ni++%CN.length],pos:null,
-   st:{ouro:200,comida:150,madeira:150,pedra:80,ferro:30},inc:{},tr:{},pop:0,tax:.3,imp:.1,ex:{},pol:{agr:50,ind:50,com:50,mil:50},auto:1,exp:1,lastExp:0,tech:{},res:null,msgs:[]});
+   st:{ouro:200,comida:150,madeira:150,pedra:80,ferro:30},inc:{},tr:{},pop:0,tax:.3,imp:.1,ex:{},pol:{agr:50,ind:50,com:50,mil:50},auto:p.ai?1:0,exp:1,lastExp:0,tech:{},res:null,msgs:[]});
   G.rel.push(Array(n).fill(0));G.emb.push(Array(n).fill(0))});
  initDerived();computeOwner();log('📜 Cada reino deve escolher onde fundar sua capital.')}
 function initDerived(){ROAD=new Uint8Array(G.W*G.H);for(const i of G.roads)ROAD[i]=1}
@@ -1282,7 +1282,7 @@ P.reino=()=>{const k=myK(),cs=citiesOf(k.id);
  <h4>Impostos: ${Math.round(k.tax*100)}%</h4><input type=range min=0 max=60 value=${Math.round(k.tax*100)} data-ci=tax><small>Mais impostos = mais ouro, menos crescimento.</small>
  <h4>Administração automática</h4><label><input type=checkbox data-ci=auto ${k.auto?'checked':''}> As cidades constroem sozinhas</label><br><label><input type=checkbox data-ci=exp ${k.exp?'checked':''}> Expansão automática (cidades cheias mandam colonos fundar vilas)</label>
  ${Object.keys(POLN).map(p=>`<div class=sl><span>${POLN[p]}</span><input type=range min=0 max=100 value=${k.pol[p]} data-ci="pol:${p}"><b>${k.pol[p]}</b></div>`).join('')}
- <small>Automático: fazendas, minas, comércio e estradas. <b>Casas, madeireiras, pedreiras, estaleiros, quartéis e muralhas</b> você constrói na aba Cidades.</small>
+ <small>Vem desligado. Ligado, as cidades constroem sozinhas só <b>fazendas, minas e comércio</b> (que você também pode construir à mão). Casas, madeireiras, pedreiras, estaleiros, quartéis e muralhas são sempre seus. Estradas não dependem disso: surgem sozinhas entre suas cidades depois da tecnologia Estradas.</small>
  <h4>Tecnologias</h4><p>${Object.keys(k.tech).map(t=>TECH[t].n).join(', ')||'nenhuma'}${k.res?` · pesquisando <b>${TECH[k.res.t].n}</b> (${k.res.l} dias)`:''}</p>`};
 P.mundo=()=>{const me=NET.me,inc=G.offers.filter(f=>f.t==me),tn={paz:'a paz',alianca:'uma aliança',pna:'um pacto de não agressão (1 ano)'};
  let h=`<h3>Reinos do mundo</h3><div class=awn></div><small>O comércio entre as populações é automático: cada reino envia o que sobra e recebe o que falta, pagando em ouro. Guerra ou embargo interrompem as trocas.</small>`;
