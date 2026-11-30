@@ -156,7 +156,7 @@ pedreira:{n:'Pedreira',c:{madeira:20,ouro:15},d:8,j:8,t:'Pedra (rochas e colinas
 mina:{n:'Mina de ferro',c:{madeira:30,pedra:10,ouro:25},d:10,j:8,t:'Ferro (montanhas e colinas)',rq:c=>c.fx.i>.05},
 mercado:{n:'Comércio',c:{madeira:25,pedra:10,ouro:20},d:8,j:6,t:'Ouro; acelera o comércio com outros reinos'},
 estaleiro:{n:'Estaleiro',c:{madeira:40,ouro:30},d:12,j:6,t:'Pesca e barcos',rq:c=>cWa(c)>0},
-ferreiro:{n:'Ferreiro',c:{madeira:30,pedra:20,ferro:15,ouro:25},d:14,j:4,t:'Forja devagar armas (necessárias para treinar soldados) e armaduras (+até 10% de vida), ao acaso, com ferro'},
+ferreiro:{n:'Ferreiro',c:{madeira:30,pedra:20,ferro:15,ouro:25},d:14,j:4,t:'Forja devagar armas e armaduras, ao acaso, com ferro: equipam os soldados da reserva'},
 quartel:{n:'Quartel',c:{madeira:30,pedra:20,ouro:30},d:10,j:0,t:'Permite recrutar tropas'},
 muralha:{n:'Muralha',c:{pedra:60,ouro:20},d:15,j:0,t:'+25 defesa da cidade'}};
 
@@ -182,10 +182,10 @@ canhao:{n:'Canhão',k:'mil',c:{ouro:200,ferro:80},d:45,rq:['balestra','catapulta
 const UN={
 colono:{n:'Colonos',a:0,df:1,hp:4,sp:1,sg:0,c:{ouro:40,comida:40,madeira:20},t:6,p:8,up:0,civ:1},
 mercador:{n:'Mercador',a:0,df:1,hp:4,sp:1.2,sg:0,c:{ouro:60,madeira:30},t:6,p:2,up:0,civ:1,rq:'entrepostos'},
-espadachim:{n:'Espadachim',a:3,df:3,hp:10,sp:1,sg:.3,c:{ouro:10,armas:1},t:8,p:1,up:.03},
-arqueiro:{n:'Arqueiro',a:4,df:1.5,hp:8,sp:1,sg:.2,c:{ouro:10,madeira:2,armas:1},t:10,p:1,up:.03,rq:'arqueiros'},
-cavalaria:{n:'Cavalaria',a:5,df:3,hp:14,sp:1.7,sg:.2,c:{ouro:22,comida:10,armas:1},t:14,p:1,up:.06,rq:'cavalaria'},
-balestra:{n:'Balestreiro',a:6,df:2,hp:9,sp:.9,sg:.3,c:{ouro:16,armas:1},t:12,p:1,up:.05,rq:'balestra'},
+espadachim:{n:'Espadachim',a:3,df:3,hp:10,sp:1,sg:.3,c:{ouro:10},eq:{armas:1,armaduras:1},t:8,p:1,up:.03},
+arqueiro:{n:'Arqueiro',a:4,df:1.5,hp:8,sp:1,sg:.2,c:{ouro:10,madeira:4},eq:{armaduras:1},t:10,p:1,up:.03,rq:'arqueiros'},
+cavalaria:{n:'Cavalaria',a:5,df:3,hp:14,sp:1.7,sg:.2,c:{ouro:22,comida:10},eq:{armas:1,armaduras:1},t:14,p:1,up:.06,rq:'cavalaria'},
+balestra:{n:'Balestreiro',a:6,df:2,hp:9,sp:.9,sg:.3,c:{ouro:16,ferro:1},eq:{armaduras:1},t:12,p:1,up:.05,rq:'balestra'},
 catapulta:{n:'Catapulta',a:2,df:1,hp:15,sp:.5,sg:5,c:{ouro:30,madeira:30,pedra:10},t:20,p:3,up:.1,rq:'catapulta'},
 canhao:{n:'Canhão',a:9,df:1,hp:15,sp:.5,sg:10,c:{ouro:60,ferro:15},t:25,p:3,up:.15,rq:'canhao'}};
 
@@ -455,8 +455,7 @@ const canTrade=(a,b)=>a!=b&&G.K[a].alive&&G.K[b].alive&&!atWar(a,b)&&!G.emb[a][b
 // embargo de armas: G.ea[a][b]=1 → a não vende armas nem armaduras para b
 const armsOK=(s,d)=>!(G.ea&&G.ea[s]&&G.ea[s][d]);
 const ARMS=['armas','armaduras'],FORJA=.0625;
-// armaduras: fração das tropas protegidas pelo estoque (1 armadura por soldado) → até +10% de vida
-const armor=id=>{const k=G.K[id],n=troops(id);return n<1?0:Math.min(1,(k.st.armaduras||0)/n)};
+
 const mkts=k=>G.C.reduce((s,c)=>s+(c.k==k?c.b.mercado||0:0),0);
 const isCiv=a=>Object.keys(a.u).every(u=>UN[u].civ);
 const size=a=>{let s=0;for(const u in a.u)s+=a.u[u];return s};
@@ -483,14 +482,20 @@ function newGame(o){
  G={seed:o.seed,W:o.W,H:o.H,mt:o.mt||0,day:0,phase:'place',K:[],C:[],A:[],rel:[],emb:[],ea:[],wd:{},pna:{},offers:[],log:[],roads:[],P:[],rv:0,ov:0,nid:1,ni:(o.seed%CN.length),mi:0,over:null};
  o.players.forEach((p,i)=>{
   G.K.push({id:i,name:clean(p.name,22)||'Reino '+(i+1),flag:normFlag(p.flag),col:flagCol(normFlag(p.flag)),ai:!!p.ai,alive:1,cap:clean(p.cap,18)||CN[G.ni++%CN.length],pos:null,
-   st:{ouro:200,comida:150,madeira:150,pedra:80,ferro:30,armas:20,armaduras:0},inc:{},tr:{},pop:0,tax:.3,imp:.1,ex:{},pol:{agr:50,ind:50,com:50,mil:50},auto:p.ai?1:0,exp:1,lastExp:0,tech:{},res:null,msgs:[]});
+   st:{ouro:200,comida:150,madeira:150,pedra:80,ferro:30,armas:20,armaduras:20},inc:{},tr:{},pop:0,tax:.3,imp:.1,ex:{},pol:{agr:50,ind:50,com:50,mil:50},auto:p.ai?1:0,exp:1,lastExp:0,tech:{},res:null,msgs:[]});
   G.rel.push(Array(n).fill(0));G.emb.push(Array(n).fill(0));G.ea.push(Array(n).fill(0))});
  initDerived();computeOwner();log('📜 Cada reino deve escolher onde fundar sua capital.')}
 function initDerived(){ROAD=new Uint8Array(G.W*G.H);for(const i of G.roads)ROAD[i]=1}
 // treino: lote leva o tempo da unidade + 25% por soldado extra; um lote por vez em cada cidade
 const trainDays=(u,n)=>Math.round(UN[u].t*(1+(n-1)*.25));
-function trainDone(k,c,q){const U=UN[q.u],a=q.u=='mercador'?null:G.A.find(a=>a.k==k.id&&a.x==c.x&&a.y==c.y&&!a.path.length&&!!a.u.colono==!!U.civ&&!a.u.mercador);
- if(a)a.u[q.u]=(a.u[q.u]||0)+q.n;else newArmy(k.id,c.x,c.y,{[q.u]:q.n});if(!k.ai)msg(k.id,`${q.n} ${U.n} treinado(s) em ${c.n}`)}
+// soldado pronto só entra no exército se houver o equipamento dele no estoque (UN.eq); senão espera na reserva da cidade (c.rs)
+function toArmy(k,c,u,n){if(n<=0)return;const U=UN[u],a=u=='mercador'?null:G.A.find(a=>a.k==k.id&&a.x==c.x&&a.y==c.y&&!a.path.length&&!!a.u.colono==!!U.civ&&!a.u.mercador);
+ if(a)a.u[u]=(a.u[u]||0)+n;else newArmy(k.id,c.x,c.y,{[u]:n})}
+function equipN(k,u,n){const eq=UN[u].eq;if(!eq)return n;for(const r in eq)n=Math.min(n,Math.floor((k.st[r]||0)/eq[r]+1e-9));n=Math.max(0,n);for(const r in eq){k.st[r]-=n*eq[r];if(n)L(k,r,'Equipar soldados',-n*eq[r])}return n}
+function trainDone(k,c,q){const U=UN[q.u],ok=equipN(k,q.u,q.n),w=q.n-ok;toArmy(k,c,q.u,ok);if(w>0){c.rs=c.rs||{};c.rs[q.u]=(c.rs[q.u]||0)+w}
+ if(!k.ai)msg(k.id,w?`${q.n} ${U.n} treinado(s) em ${c.n}: ${w} na reserva esperando ${Object.keys(U.eq).map(r=>r=='armas'?'armas':'armaduras').join(' e ')}`:`${q.n} ${U.n} treinado(s) em ${c.n}`)}
+function reserveTick(k,c){if(!c.rs)return;for(const u in c.rs){const n=equipN(k,u,c.rs[u]);if(n>0){toArmy(k,c,u,n);c.rs[u]-=n;if(c.rs[u]<=0&&!k.ai)msg(k.id,`${c.n}: a reserva de ${UN[u].n} está toda equipada e entrou no exército`)}if(c.rs[u]<=0)delete c.rs[u]}}/* avisa só quando a reserva daquele tipo acaba */
+const reserveNeed=(id,r)=>G.C.reduce((t,c)=>{if(c.k!=id||!c.rs)return t;for(const u in c.rs)t+=c.rs[u]*((UN[u].eq||{})[r]||0);return t},0);
 function foundCity(k,x,y,name){const c={id:G.nid++,k,x,y,n:clean(name,18)||CN[G.ni++%CN.length],pop:10,b:{},q:[],def:5,cap:0,fx:calcFx(x,y),hous:20,emp:{},idle:0,rd:0,sg:0};G.C.push(c);return c}
 function newArmy(k,x,y,u){const a={id:G.nid++,k,x,y,u:{...u},path:[],pr:0,f:0,fm:'linha',goal:null,foe:0};G.A.push(a);return a}
 function calcFx(x,y){let n=0,f=0,w=0,s=0,i=0,wa=0;
@@ -564,11 +569,11 @@ function econ(k){
    while(c.fp>=1&&(st.ferro||0)>=11){c.fp--;st.ferro--;L(k,'ferro','Ferreiros',-1);const r=Math.random()<.5?'armas':'armaduras';st[r]=(st[r]||0)+1;L(k,r,'Ferreiros',1)}}
   st.comida-=c.pop*.1;L(k,'comida','População',-c.pop*.1);
   if(c.tq&&c.tq.length&&--c.tq[0].l<=0)trainDone(k,c,c.tq.shift());
+  if(c.rs)reserveTick(k,c);
   if(c.q.length&&--c.q[0].l<=0){const q=c.q.shift();c.b[q.b]=(c.b[q.b]||0)+1;if(rad(c)!=c.lr){c.lr=rad(c);G.terr=1}if(!k.ai&&!q.auto)msg(k.id,`${c.n}: ${BLD[q.b].n} concluído`)}}
  for(const a of G.A)if(a.k==k.id)for(const u in a.u){const g=a.u[u]*UN[u].up,f=UN[u].civ?0:a.u[u]*.05;st.ouro-=g;st.comida-=f;L(k,'ouro','Manutenção do exército',-g);L(k,'comida','Exército',-f)}
- {const n=troops(k.id);if(n>0&&st.armaduras>0){const w=Math.min(st.armaduras,n*armor(k.id)*.001);st.armaduras-=w;L(k,'armaduras','Desgaste no exército',-w)}}
  k.starve=st.comida<0;if(k.starve)st.comida=0;
- k.broke=st.ouro<0;if(k.broke){st.ouro=0;let dd=0;for(const a of G.A)if(a.k==k.id)for(const u in a.u){if(!UN[u].civ)dd+=a.u[u]*.01;a.u[u]*=.99}armsLost(k.id,dd,'Desertores (sem ouro)')}
+ k.broke=st.ouro<0;if(k.broke){st.ouro=0;let dd=0;for(const a of G.A)if(a.k==k.id)for(const u in a.u){if(!UN[u].civ)dd+=a.u[u]*.01;a.u[u]*=.99}}
  for(const c of cs){c.hous=20+(c.b.casa||0)*12*(Tt.ruas?1.25:1);
   if(k.starve)c.pop=Math.max(5,c.pop*.992);
   else if(c.pop<c.hous){const g=(.003+.007*(1-k.tax*1.6))*(Tt.ruas?1.2:1)*(Tt.estradas?1.1:1)*(MAP.t[c.y*G.W+c.x]==T.PA?.9:1);c.pop=Math.min(c.hous,c.pop*(1+g)+.03)}
@@ -586,7 +591,7 @@ function upkeep(k,c){k._upk=null;const nd=upkeepNeed(c),st=k.st;let tot=0,pg=0;
 
 // ---- comércio autônomo entre as populações (para com guerra ou embargo) ----
 function trade(){for(const k of G.K)k.tr={};
- const need=(k,r)=>r=='comida'?Math.max(60,k.pop*.8):r=='armas'?Math.max(15,k.pop*.02):r=='armaduras'?troops(k.id):80;
+ const need=(k,r)=>r=='comida'?Math.max(60,k.pop*.8):ARMS.includes(r)?10+reserveNeed(k.id,r):80;/* armas e armaduras soltas no estoque são vendidas; compra quem tem soldados esperando na reserva */
  for(const a of G.K)for(const b of G.K){if(a.id>=b.id||!canTrade(a.id,b.id))continue;
   const ta=a.tr[b.id]={},tb=b.tr[a.id]={},pb=postsBetween(a.id,b.id),mult=1+.25*(mkts(a.id)+mkts(b.id))+.6*pb;// entrepostos aumentam o volume
   for(const r of TRES)for(const[s,d,ts,td]of[[a,b,ta,tb],[b,a,tb,ta]]){
@@ -614,7 +619,7 @@ function chooseBuild(k,c){if(!k.ai)return chooseBuildHuman(k,c);
   if(all){o.push(['madeireira',50*(st.madeira<150?1.5:.5)*c.fx.w]);o.push(['pedreira',50*(st.pedra<120?1.2:.4)*c.fx.s]);
    if(cWa(c)>0)o.push(['estaleiro',35*cWa(c)*(b.estaleiro?.4:1)])}}
  if(all&&!b.quartel&&c.pop>25)o.push(['quartel',55]);
- if(all&&!b.ferreiro&&c.pop>25&&(st.armas||0)<30&&((st.ferro||0)>15||cs0(k).some(x=>x.b.mina))&&!cs0(k).some(x=>x.q.some(q=>q.b=='ferreiro')))o.push(['ferreiro',90]);/* forja é lenta: bots fazem vários */
+ if(all&&!b.ferreiro&&c.pop>25&&((st.armas||0)<20||(st.armaduras||0)<20)&&((st.ferro||0)>15||cs0(k).some(x=>x.b.mina))&&!cs0(k).some(x=>x.q.some(q=>q.b=='ferreiro')))o.push(['ferreiro',90]);/* forja é lenta: bots fazem vários */
  if(all&&(b.muralha||0)<3&&c.pop>50)o.push(['muralha',p.mil*.4]);// muralha: jogadores constroem à mão
  o.sort((a,z)=>z[1]-a[1]);
  for(const[x,s]of o){if(s<=0)break;const cc=BLD[x].c;if(afford(st,cc)&&st.ouro-(cc.ouro||0)>=30)return x}
@@ -628,9 +633,9 @@ function str(a,i,rangedOnly){let p=0;const t=MAP.t[i],F=FORM[a.fm]||FORM.linha,c
   if(u=='cavalaria'&&t==T.CA)v*=1.02;if(c=='rng'&&(t==T.FL||t==T.CL))v*=1.02;p+=v*(F.m[c]||1)*(F.m.all||1)}
  return p*(1+.07*Math.max(0,cl.size-1))}// armas combinadas: +7% por tipo extra
 // a arma sai do estoque ao treinar o soldado (e some quando ele morre); soldados com armadura que morrem levam a armadura junto
-function armsLost(kid,dead,why){const k=G.K[kid];if(!k||dead<=0||!(k.st.armaduras>0))return;const q=Math.min(k.st.armaduras,dead*armor(kid));k.st.armaduras-=q;L(k,'armaduras',why,-q)}
-function hurt(a,d){let hp=0;for(const u in a.u)hp+=a.u[u]*UN[u].hp;hp*=1+.1*armor(a.k);if(hp<=0)return;const fr=Math.min(.6,d/hp);let dead=0;
- for(const u in a.u){const b=a.u[u];a.u[u]*=1-fr;if(a.u[u]<.3)delete a.u[u];if(!UN[u].civ)dead+=b-(a.u[u]||0)}armsLost(a.k,dead,'Perdidas em batalha')}
+// soldados com armadura têm +10% de vida; o equipamento morre junto com o soldado
+function hurt(a,d){let hp=0;for(const u in a.u)hp+=a.u[u]*UN[u].hp*(UN[u].eq?.armaduras?1.1:1);if(hp<=0)return;const fr=Math.min(.6,d/hp);
+ for(const u in a.u){a.u[u]*=1-fr;if(a.u[u]<.3)delete a.u[u]}}
 function battle(a,b){const ia=a.y*G.W+a.x,ib=b.y*G.W+b.x,r=()=>.85+Math.random()*.3,bon=(x,i)=>OWN[i]==x.k?1+TER[MAP.t[i]].df:1;
  const sa=str(a,ia)*bon(a,ia)*r(),sb=str(b,ib)*bon(b,ib)*r();
  a.f=b.f=1;a.foe=b.id;b.foe=a.id;hurt(a,sb*.25);hurt(b,sa*.25);
@@ -668,7 +673,7 @@ function sieges(){
   else{c.sg=0;if(G.day-(c.sgl||-99)>3)c.def=Math.min(M,c.def+M*.015)}}}// só se recupera 3 dias depois do cerco acabar
 const siegePow=a=>{let s=.1*size(a);for(const u in a.u)s+=a.u[u]*UN[u].sg;return s};
 const siegeDays=(c,pw)=>pw>0?Math.ceil(Math.max(0,c.def)/pw):Infinity;
-function capture(c,k){const o=c.k,ok=G.K[o];c.k=k;c.sg=0;c.pop*=.75;c.q=[];c.tq=[];c.def=defMax(c)*.25;c.rd=0;
+function capture(c,k){const o=c.k,ok=G.K[o];c.k=k;c.sg=0;c.pop*=.75;c.q=[];c.tq=[];c.rs={};c.def=defMax(c)*.25;c.rd=0;
  log(`🏰 ${G.K[k].name} conquistou ${c.n} de ${ok.name}!`);
  if(c.cap){capitalFell(o);c.cap=0;const r=citiesOf(o).sort((a,b)=>b.pop-a.pop)[0];if(r)r.cap=1}
  if(!citiesOf(o).length){ok.alive=0;ok.pop=0;G.A=G.A.filter(a=>a.k!=o);G.offers=G.offers.filter(f=>f.f!=o&&f.t!=o);log(`💀 ${ok.name} foi eliminado!`)}
@@ -707,7 +712,7 @@ function applyCmd(kid,c){const k=G.K[kid];if(!k||!k.alive||G.over)return;const s
  case'cancel':{if(!city||!city.q[c.i])return;const q=city.q.splice(c.i,1)[0];for(const r in BLD[q.b].c){st[r]+=BLD[q.b].c[r]*.5;L(k,r,'Construções',BLD[q.b].c[r]*.5)}break}
  case'research':{const t=TECH[c.t];if(!t||k.res||!canRes(k,c.t))return;if(!afford(st,t.c))return msg(kid,'Recursos insuficientes');spend(k,t.c,1,'Pesquisa');k.res={t:c.t,l:t.d};break}
  case'recruit':{const U=UN[c.u];if(!city||!U)return;if(U.rq&&!k.tech[U.rq])return msg(kid,'Tecnologia necessária');
-  if(!U.civ&&!city.b.quartel)return msg(kid,'Precisa de um Quartel nesta cidade');if(U.c.armas&&(st.armas||0)<U.c.armas*n)return msg(kid,'Faltam armas: o Ferreiro forja armas com ferro');if(!afford(st,U.c,n))return msg(kid,'Recursos insuficientes');
+  if(!U.civ&&!city.b.quartel)return msg(kid,'Precisa de um Quartel nesta cidade');if(!afford(st,U.c,n))return msg(kid,'Recursos insuficientes');
   if(city.pop-U.p*n<10)return msg(kid,'População insuficiente');if(!city.tq)city.tq=[];if(city.tq.length>=3)return msg(kid,'Fila de treino cheia (máx. 3)');
   spend(k,U.c,n,'Recrutamento');city.pop-=U.p*n;const d=trainDays(c.u,n);city.tq.push({u:c.u,n,l:d,d});break}
  case'cancelT':{const q=city&&city.tq&&city.tq[c.i];if(!q)return;city.tq.splice(c.i,1);const U=UN[q.u];city.pop+=U.p*q.n;for(const r in U.c){st[r]+=U.c[r]*q.n*.5;L(k,r,'Recrutamento',U.c[r]*q.n*.5)}break}
@@ -723,7 +728,8 @@ function applyCmd(kid,c){const k=G.K[kid];if(!k||!k.alive||G.over)return;const s
  case'stop':if(army)army.path=[];break;
  case'split':{if(!army)return;const u={};let any=0;for(const t in army.u){const h=Math.floor(army.u[t]/2);if(h>0){u[t]=h;army.u[t]-=h;any=1}}if(any)newArmy(kid,army.x,army.y,u).fm=army.fm;break}
  case'merge':{if(!army)return;for(const o of G.A)if(o!=army&&o.k==kid&&o.x==army.x&&o.y==army.y){for(const t in o.u)army.u[t]=(army.u[t]||0)+o.u[t];o.u={}}G.A=G.A.filter(a=>size(a)>0);break}
- case'disband':{if(!army)return;const cc=cityAt(army.x,army.y);if(cc&&cc.k==kid)for(const t in army.u){cc.pop+=army.u[t]*UN[t].p;const w=army.u[t]*(UN[t].c.armas||0);if(w>0){k.st.armas+=w;L(k,'armas','Soldados dispensados',w)}}G.A=G.A.filter(a=>a!=army);break}/* armas voltam ao estoque */
+ case'disband':{if(!army)return;const cc=cityAt(army.x,army.y);if(cc&&cc.k==kid)for(const t in army.u){cc.pop+=army.u[t]*UN[t].p;for(const r in UN[t].eq||{}){const w=army.u[t]*UN[t].eq[r];k.st[r]+=w;L(k,r,'Soldados dispensados',w)}}G.A=G.A.filter(a=>a!=army);break}/* equipamento volta ao estoque */
+ case'disbandR':{if(!city||!city.rs)return;for(const u in city.rs)city.pop+=city.rs[u]*UN[u].p;city.rs={};break}
  case'settle':{if(!army||!army.u.colono)return;const e=canSettle(kid,army.x,army.y);if(e)return msg(kid,e);
   const nc=foundCity(kid,army.x,army.y,c.name);nc.pop=army.u.colono*8;nc.def=defMax(nc);delete army.u.colono;if(!size(army))G.A=G.A.filter(a=>a!=army);
   refreshOwner();log(`🏘 ${k.name} fundou a vila de ${nc.n}`);break}
@@ -774,7 +780,7 @@ function aiTurn(k){const id=k.id,st=k.st,cs=citiesOf(id);if(!cs.length)return;k.
   if(G.ea){if(G.ea[o.id][id]&&!G.ea[id][o.id])applyCmd(id,{a:'embargoA',to:o.id,v:1});else if(!G.ea[o.id][id]&&G.ea[id][o.id]&&Math.random()<.15)applyCmd(id,{a:'embargoA',to:o.id,v:0})}}
  if(k.starve&&power(id)/2.4>k.pop*.25){const a=armiesOf(id).filter(a=>!isCiv(a)).sort((p,q)=>size(p)-size(q))[0];if(a)applyCmd(id,{a:'disband',army:a.id})}
  
- if(pw/2.4<8+k.pop*.1+st.ouro/150&&st.ouro>50){const qc=cs.filter(c=>c.b.quartel&&(c.tq||[]).length<3),c=qc[Math.random()*qc.length|0];if(c){const N=st.ouro>600?[10,5,3,1]:st.ouro>200?[5,3,1]:[3,1],ok=n=>Object.keys(UN).filter(u=>!UN[u].civ&&(!UN[u].rq||k.tech[UN[u].rq])&&afford(st,UN[u].c,n)),n=N.find(n=>ok(n).length)||1,o=ok(n);/* maior lote que dá para pagar */
+ if(pw/2.4<8+k.pop*.1+st.ouro/150&&st.ouro>50)if(cs.reduce((t,c)=>t+Object.values(c.rs||{}).reduce((a,b)=>a+b,0),0)<6){const qc=cs.filter(c=>c.b.quartel&&(c.tq||[]).length<3),c=qc[Math.random()*qc.length|0];if(c){const N=st.ouro>600?[10,5,3,1]:st.ouro>200?[5,3,1]:[3,1],ok=n=>Object.keys(UN).filter(u=>!UN[u].civ&&(!UN[u].rq||k.tech[UN[u].rq])&&afford(st,UN[u].c,n)&&Object.entries(UN[u].eq||{}).every(([r,v])=>(st[r]||0)>=v*n)),n=N.find(n=>ok(n).length)||1,o=ok(n);/* maior lote que dá para pagar */
   if(o.length)applyCmd(id,{a:'recruit',city:c.id,u:o[Math.max(0,o.length-1-(Math.random()*3|0))],n})}}
  let en=G.K.filter(o=>o.alive&&atWar(id,o.id));
  {const th=G.K.filter(o=>o.alive&&o.id!=id&&G.rel[id][o.id]==0&&!pnaOn(id,o.id)&&power(o.id)>pw*1.3&&!G.offers.some(f=>f.f==id&&f.t==o.id)).sort((a,b)=>power(b.id)-power(a.id))[0];if(th&&Math.random()<.06)applyCmd(id,{a:'offer',to:th.id,ty:'pna'})}
@@ -1384,8 +1390,8 @@ const fmc=n=>{const a=Math.abs(n);return a>=1e4?Math.round(n/1e3)+'k':a>=1e3?(n/
 // aba Estoque da cidade: armas e armaduras do reino e a forja desta cidade
 function stockTab(c){const k=myK(),me=NET.me,n=troops(me),e=c.emp||{},T=k.tech,vm=k.sus!=null?.75:1,mr=(T.ferramentas?1.06:1)*vm,cap=(e.ferreiro||0)*FORJA*mr*(.5+.5*(c.cons??1)),eb=k.eb||{};
  const dl=r=>{const v=k.inc[r]||0;return`<td class=${v>=0?'up':'dn'}>${v>=0?'+':''}${v.toFixed(2)}/dia</td>`};
- let h=`<h4>${RI.armas} Armas</h4><table><tr><td>Em estoque</td><td><b>${fm(k.st.armas||0)}</b></td>${dl('armas')}</tr></table><small>Cada soldado treinado usa 1 arma (catapultas e canhões não). Sem armas não há como treinar tropas. Dispensar soldados numa cidade sua devolve as armas.</small>`;
- h+=`<h4>${RI.armaduras} Armaduras</h4><table><tr><td>Em estoque</td><td><b>${fm(k.st.armaduras||0)}</b></td>${dl('armaduras')}</tr><tr><td>Para proteger todas as tropas</td><td>${fm(n)}</td><td></td></tr><tr><td>Bônus de vida</td><td class=up>+${Math.round(armor(me)*10)}%</td><td></td></tr>${((eb.armaduras||{})['Perdidas em batalha']||0)<-.005?`<tr><td>Perdidas com soldados mortos</td><td class=dn>${eb.armaduras['Perdidas em batalha'].toFixed(2)}/dia</td><td></td></tr>`:''}</table><small>Soldado com armadura que morre leva a armadura junto.</small>`;
+ const rn=r=>reserveNeed(me,r),row=r=>`<tr><td>${RI[r]} ${r=='armas'?'Armas':'Armaduras'}</td><td><b>${fm(k.st[r]||0)}</b></td>${dl(r)}<td>${rn(r)>0?`<span class=dn>faltam ${fm(rn(r))}</span>`:''}</td></tr>`;
+ let h=`<h4>Equipamento solto no estoque</h4><table>${row('armas')}${row('armaduras')}</table><small>Espadachim e cavalaria usam 1 arma e 1 armadura; arqueiro e balestreiro só 1 armadura (cota de malha); catapulta e canhão nada. Soldado treinado sem o equipamento espera na reserva da cidade. O que sobra no estoque é vendido a outros reinos. Armadura dá +10% de vida, e o equipamento morre junto com o soldado.</small>`;
  h+=`<h4>${icon('icones/ed_ferreiro_24x24',20)} Ferreiro desta cidade</h4>`+(c.b.ferreiro?`<p>${c.b.ferreiro} ferreiro(s) · ${e.ferreiro||0} trabalhadores<br>Forja devagar: cerca de 1 peça a cada ${cap>0?Math.round(1/cap):'—'} dias, que sai arma ou armadura ao acaso. Gasta 1 ${RI.ferro} por peça e deixa 10 ${RI.ferro} guardados.<br>Próxima peça: ${bar(Math.min(1,c.fp||0),1)}</p>`:'<p><small>Sem Ferreiro. Construa um na aba Construir.</small></p>');
  const tr=k.tr||{},v=[],cp=[];for(const o in tr)for(const r of ARMS){const q=tr[o][r]||0;if(q<-.005)v.push(`${KN(G.K[o])} ${RI[r]}${(-q).toFixed(2)}`);else if(q>.005)cp.push(`${KN(G.K[o])} ${RI[r]}${q.toFixed(2)}`)}
  h+=`<h4>Comércio de armas (hoje)</h4><p><small>Vende: ${v.join(', ')||'ninguém'}<br>Compra: ${cp.join(', ')||'ninguém'}</small></p>`;
@@ -1498,9 +1504,9 @@ P.cidade=()=>{const c=G.C.find(x=>x.id==UI.city);if(!c)return'Cidade não existe
  h+=`<h4>Construir</h4><div class=grid>`+Object.entries(BLD).map(([b,B])=>{const ok=!B.rq||B.rq(c);
   return`<div class=card>${icon(`icones/ed_${b=='mercado'?'comercio':b}_24x24`,24,b=='quartel'?k.col:0)} <b>${B.n}</b><br><small>${B.t}<br>${costStr(B.c)} · ${B.d}d</small><br>${ok?BT('Construir',{a:'build',city:c.id,b},!afford(st,B.c)||c.q.length>=3,'sm'):'<small class=dn>Terreno não permite</small>'}</div>`}).join('')+'</div>';
  return h};
-function trainGrid(c){const k=myK(),tq=c.tq||[];return`${c.b.quartel?'':`<p class=warn>${c.n} não tem Quartel: só pode formar Colonos. Construa um Quartel na aba Construir desta cidade.</p>`}${tq.length?`<h4>Em treinamento (${tq.length}/3)</h4>`+tq.map((q,i)=>`<div class=card>${icon(`icones/un_${UIC[q.u]||q.u}_24x24`,20,k.col)} <b>${q.n} ${UN[q.u].n}</b> <small>${i?'na fila · '+q.l+' dias':'faltam '+q.l+' dias'}</small><br>${bar(i?0:q.d-q.l,q.d)} ${BT('Cancelar',{a:'cancelT',city:c.id,i},0,'sm')}</div>`).join(''):''}<div class=grid>`+
+function trainGrid(c){const k=myK(),tq=c.tq||[],rs=Object.entries(c.rs||{}).filter(([u,n])=>n>0);return`${rs.length?`<h4>Reserva (sem equipamento)</h4><div class=card><small>${rs.map(([u,n])=>`${n} ${UN[u].n} esperando ${Object.keys(UN[u].eq||{}).map(r=>RI[r]).join(' ')}`).join('<br>')}</small><br>${BT('Dispensar reserva',{a:'disbandR',city:c.id},0,'sm')}</div>`:''}${c.b.quartel?'':`<p class=warn>${c.n} não tem Quartel: só pode formar Colonos. Construa um Quartel na aba Construir desta cidade.</p>`}${tq.length?`<h4>Em treinamento (${tq.length}/3)</h4>`+tq.map((q,i)=>`<div class=card>${icon(`icones/un_${UIC[q.u]||q.u}_24x24`,20,k.col)} <b>${q.n} ${UN[q.u].n}</b> <small>${i?'na fila · '+q.l+' dias':'faltam '+q.l+' dias'}</small><br>${bar(i?0:q.d-q.l,q.d)} ${BT('Cancelar',{a:'cancelT',city:c.id,i},0,'sm')}</div>`).join(''):''}<div class=grid>`+
  Object.entries(UN).filter(([u,U])=>!U.rq||k.tech[U.rq]).map(([u,U])=>{const can=U.civ||c.b.quartel;
-  return`<div class=card>${icon(`icones/un_${UIC[u]||u}_24x24`,24,k.col)} <b>${U.n}</b><br><small>${U.civ?(u=='mercador'?'Instalam entrepostos comerciais':'Fundam novas vilas'):`⚔${U.a} 🛡${U.df} ❤${U.hp} 🏃${U.sp}${U.sg>1?' 🏰'+U.sg:''}`}<br>${costStr(U.c)} 👥${U.p} ⏳${U.t}d</small><br>${[1,5,10].map(n=>BT('+'+n,{a:'recruit',city:c.id,u,n},!can||!afford(k.st,U.c,n)||U.civ&&n>1||tq.length>=3,'sm')).join('')}</div>`}).join('')+
+  return`<div class=card>${icon(`icones/un_${UIC[u]||u}_24x24`,24,k.col)} <b>${U.n}</b><br><small>${U.civ?(u=='mercador'?'Instalam entrepostos comerciais':'Fundam novas vilas'):`⚔${U.a} 🛡${U.df} ❤${U.hp} 🏃${U.sp}${U.sg>1?' 🏰'+U.sg:''}`}<br>${costStr(U.c)} 👥${U.p} ⏳${U.t}d${U.eq?'<br>Equipa: '+Object.keys(U.eq).map(r=>RI[r]).join(' '):''}</small><br>${[1,5,10].map(n=>BT('+'+n,{a:'recruit',city:c.id,u,n},!can||!afford(k.st,U.c,n)||U.civ&&n>1||tq.length>=3,'sm')).join('')}</div>`}).join('')+
  `</div>`}
 P.exer=()=>{const k=myK(),cs=citiesOf(NET.me);if(!cs.some(c=>c.id==UI.rc))UI.rc=(cs.find(c=>c.b.quartel)||cs.find(c=>c.cap)||cs[0]||{}).id;const c=G.C.find(x=>x.id==UI.rc);
  let h=`<h3>Exército</h3><h4>Treinar tropas</h4>`;
@@ -1516,7 +1522,7 @@ P.exercito=()=>{let a=G.A.find(x=>x.id==UI.army&&x.k==NET.me);if(!a&&UI.sel){a=G
  const cls=new Set(Object.keys(a.u).map(u=>CLS[u]).filter(c=>c!='civ'));
  let h=`<h3>Exército ${a.id}</h3><p>${TER[MAP.t[a.y*G.W+a.x]].n} (${a.x},${a.y}) · ${a.f?'⚔ em batalha':a.path.length?`🏃 ${a.path.length} passos`:'⛺ parado'} · força ${fm(str(a,a.y*G.W+a.x))} ${NV('📍','center','a'+a.id)}</p>
  <table>${Object.entries(a.u).map(([t,n])=>`<tr><td>${UN[t].n}</td><td><b>${Math.ceil(n)}</b></td><td><small>${CLSN[CLS[t]]||'Civis'} · ⚔${UN[t].a} 🛡${UN[t].df}</small></td></tr>`).join('')}</table>
- ${cls.size>1?`<small class=up>⚔ Armas combinadas: +${(cls.size-1)*7}% de força</small>`:''}${a.k==NET.me?`<br><small class=${armor(a.k)>.5?'up':''}>${['couro','malha','placas'].map(w=>icon('icones/armadura_'+w+'_16x16')).join('')} Armaduras: +${Math.round(armor(a.k)*10)}% de vida</small>`:''}`;
+ ${cls.size>1?`<small class=up>⚔ Armas combinadas: +${(cls.size-1)*7}% de força</small>`:''}`;
 
  h+=`<p class=hint>👉 Toque no mapa para mover. Exércitos inimigos lutam quando ficam lado a lado; arqueiros, balestreiros, catapultas e canhões também atiram a 2 casas. Em guerra, exércitos parados atacam sozinhos inimigos a até 3 casas. Mandar um exército para onde já há outro seu junta os dois.</p>`;
  if(Object.keys(tot).length)h+=`<h4>Montar exército</h4><small>Junte tropas deste local (de todos os seus exércitos parados aqui) num novo exército.</small>
