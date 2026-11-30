@@ -572,7 +572,10 @@ function trade(){for(const k of G.K)k.tr={};
   for(const[k,t]of[[a,ta],[b,tb]]){const g=(.3+.15*mkts(k.id)+.4*(G.P||[]).filter(p=>p.k==k.id&&(p.h==a.id||p.h==b.id)).length)*(k.tech.estradas?1.05:1)*(k.tech.cunhagem?1.05:1);k.st.ouro+=g;t.ouro=g;L(k,'ouro','Comércio exterior',g)}}}
 
 // ---- desenvolvimento autônomo (humanos: só fazenda, mina e comércio; bots: tudo) ----
-function chooseBuild(k,c){
+// jogador humano: fazenda, pedreira ou madeireira, sorteadas por igual (sem prioridade), só se houver gente desocupada
+function chooseBuildHuman(k,c){let tot=c.q.length;for(const x in c.b)if(x!='casa')tot+=c.b[x];
+ if(c.idle<=3||tot>=3+c.pop/10)return null;const o=['fazenda','pedreira','madeireira'].filter(b=>afford(k.st,BLD[b].c));return o.length?o[Math.random()*o.length|0]:null}
+function chooseBuild(k,c){if(!k.ai)return chooseBuildHuman(k,c);
  const p=k.pol,st=k.st,b=c.b,o=[],fi=k.inc.comida||0,all=k.ai;
  let tot=c.q.length;for(const x in b)if(x!='casa')tot+=b[x];
  if(all&&c.pop>c.hous*.85&&fi>0)o.push(['casa',999]);
@@ -761,7 +764,8 @@ function aiTurn(k){const id=k.id,st=k.st,cs=citiesOf(id);if(!cs.length)return;k.
 function tick(){if(G.over||G.phase!='play')return;G.day++;const b0=G.K.map(k=>({...k.st}));
  for(const k of G.K)if(k.alive)econ(k);
  feudoTick();trade();for(const k of G.K)for(const r of RES)k.inc[r]=k.st[r]-b0[k.id][r];
- if(G.day%3==0)for(const k of G.K)if(k.alive&&k.auto)for(const c of citiesOf(k.id))if(!c.q.length){const b=chooseBuild(k,c);if(b){spend(k,BLD[b].c,1,'Construções');c.q.push({b,l:BLD[b].d,auto:1})}}
+ if(G.day%3==0)for(const k of G.K)if(k.alive&&k.auto)for(const c of citiesOf(k.id))if(!c.q.length&&(k.ai||G.day-(c.ab||-99)>=30)){c.ab=G.day;// jogadores: no máximo 1 obra automática a cada 30 dias por cidade
+  const b=chooseBuild(k,c);if(b){spend(k,BLD[b].c,1,'Construções');c.q.push({b,l:BLD[b].d,auto:1})}}
  for(const k of G.K)if(k.alive&&G.day%10==k.id%10)autoExpand(k);
  settlers();armyStep();sieges();
  {const t0=performance.now();for(const k of G.K)if(k.alive&&k.ai&&(G.day+k.id)%4==0)aiTurn(k);PERF.ai+=performance.now()-t0}
@@ -1355,8 +1359,8 @@ P.reino=()=>{const k=myK(),cs=citiesOf(k.id);
  ${(G.P||[]).some(p=>p.k==k.id)?`<h4>Entrepostos</h4><p>${G.P.filter(p=>p.k==k.id).map(p=>`🏪 (${p.x},${p.y}) — com ${p.h!=null?G.K[p.h].name+(canTrade(k.id,p.h)?' · ativo':' · parado (guerra/embargo)'):'ninguém por perto'}`).join('<br>')}</p>`:''}
  <h4>Impostos: ${Math.round(k.tax*100)}%</h4><input type=range min=0 max=60 value=${Math.round(k.tax*100)} data-ci=tax><small>Mais impostos = mais ouro, menos crescimento.</small>
  <h4>Administração automática</h4><label><input type=checkbox data-ci=auto ${k.auto?'checked':''}> As cidades constroem sozinhas</label><br><label><input type=checkbox data-ci=exp ${k.exp?'checked':''}> Expansão automática (cidades cheias mandam colonos fundar vilas)</label>
- ${Object.keys(POLN).map(p=>`<div class=sl><span>${POLN[p]}</span><input type=range min=0 max=100 value=${k.pol[p]} data-ci="pol:${p}"><b>${k.pol[p]}</b></div>`).join('')}
- <small>Vem desligado. Ligado, as cidades constroem sozinhas só <b>fazendas, minas e comércio</b> (que você também pode construir à mão). Casas, madeireiras, pedreiras, estaleiros, quartéis e muralhas são sempre seus. Estradas não dependem disso: surgem sozinhas entre suas cidades depois da tecnologia Estradas.</small>
+
+ <small>Vem desligado. Ligado, cada cidade com gente desocupada constrói sozinha, devagar (no máximo 1 obra a cada 30 dias), uma <b>fazenda, pedreira ou madeireira</b> sorteada sem preferência. O resto você constrói na aba Cidades. Estradas não dependem disso: surgem sozinhas entre suas cidades depois da tecnologia Estradas.</small>
  <h4>Tecnologias</h4><p>${Object.keys(k.tech).map(t=>TECH[t].n).join(', ')||'nenhuma'}${k.res?` · pesquisando <b>${TECH[k.res.t].n}</b> (${k.res.l} dias)`:''}</p>`};
 P.mundo=()=>{const me=NET.me,inc=G.offers.filter(f=>f.t==me),tn={paz:'a paz',alianca:'uma aliança',pna:'um pacto de não agressão (1 ano)',vas:'que você se torne vassalo dele (vira "Subreino provincial": produção −25%, exército limitado, sem diplomacia própria e sem novas cidades)'};
  let h=`<h3>Reinos do mundo</h3><div class=awn></div><small>O comércio entre as populações é automático: cada reino envia o que sobra e recebe o que falta, pagando em ouro. Guerra ou embargo interrompem as trocas.</small>`;
