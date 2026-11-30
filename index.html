@@ -479,11 +479,11 @@ function power(k){let p=0;for(const a of G.A)if(a.k==k)for(const u in a.u)p+=a.u
 // players: [{name,flag,cap,ai}]
 function newGame(o){
  for(const q in SHIPC)delete SHIPC[q]; MAP=genMap(o.seed,o.W,o.H,o.mt||0);const n=o.players.length;
- G={seed:o.seed,W:o.W,H:o.H,mt:o.mt||0,day:0,phase:'place',K:[],C:[],A:[],rel:[],emb:[],ea:[],wd:{},pna:{},offers:[],log:[],roads:[],P:[],rv:0,ov:0,nid:1,ni:(o.seed%CN.length),mi:0,over:null};
+ G={seed:o.seed,W:o.W,H:o.H,mt:o.mt||0,day:0,phase:'place',K:[],C:[],A:[],rel:[],emb:[],ea:[],fb:[],mg:[],wd:{},pna:{},offers:[],log:[],roads:[],P:[],rv:0,ov:0,nid:1,ni:(o.seed%CN.length),mi:0,over:null};
  o.players.forEach((p,i)=>{
   G.K.push({id:i,name:clean(p.name,22)||'Reino '+(i+1),flag:normFlag(p.flag),col:flagCol(normFlag(p.flag)),ai:!!p.ai,alive:1,cap:clean(p.cap,18)||CN[G.ni++%CN.length],pos:null,
    st:{ouro:200,comida:150,madeira:150,pedra:80,ferro:30,armas:20,armaduras:20},inc:{},tr:{},pop:0,tax:.3,imp:.1,ex:{},pol:{agr:50,ind:50,com:50,mil:50},auto:p.ai?1:0,exp:1,lastExp:0,tech:{},res:null,msgs:[]});
-  G.rel.push(Array(n).fill(0));G.emb.push(Array(n).fill(0));G.ea.push(Array(n).fill(0))});
+  G.rel.push(Array(n).fill(0));G.emb.push(Array(n).fill(0));G.ea.push(Array(n).fill(0));G.fb.push(Array(n).fill(0));G.mg.push(Array(n).fill(0));(G.mgt=G.mgt||[]).push(Array(n).fill(0))});
  initDerived();computeOwner();log('📜 Cada reino deve escolher onde fundar sua capital.')}
 function initDerived(){ROAD=new Uint8Array(G.W*G.H);for(const i of G.roads)ROAD[i]=1}
 // treino: lote leva o tempo da unidade + 25% por soldado extra; um lote por vez em cada cidade
@@ -555,13 +555,13 @@ function econ(k){
  let part=0;for(const o of G.K)if(canTrade(k.id,o.id))part++;
  const tr=(1+.2*part)*(Tt.estradas?1.05:1);k.pop=0;
  for(const c of cs){
-  let w=c.pop*.7;const e={},slot=b=>Math.min((c.b[b]||0)*BLD[b].j,c.wl&&c.wl[b]!=null?c.wl[b]:1e9),fpw=FAZ*c.fx.f*mf*(.5+.5*(c.cons??1));
+  const hl=homeless(c);let w=(c.pop-hl)*.7;const e={},slot=b=>Math.min((c.b[b]||0)*BLD[b].j,c.wl&&c.wl[b]!=null?c.wl[b]:1e9),fpw=FAZ*c.fx.f*mf*cMul(k,c);
   e.fazenda=Math.min(slot('fazenda'),w,Math.ceil(c.pop*.13/Math.max(.05,fpw)));w-=e.fazenda;// só o necessário (+30%) primeiro
   for(const b of JOBS.slice(1)){const v=Math.min(slot(b),w);e[b]=v;w-=v}
   const ex=Math.min(slot('fazenda')-e.fazenda,w);e.fazenda+=ex;w-=ex;c.emp=e;c.idle=w;
   const P={comida:{Fazendas:e.fazenda*FAZ*c.fx.f*mf,Pesca:e.estaleiro*.2*cWa(c)*mf},madeira:{Madeireiras:e.madeireira*.15*c.fx.w*mr},pedra:{Pedreiras:e.pedreira*.1*c.fx.s*mr},
-   ferro:{Minas:e.mina*.07*c.fx.i*mr,Pedreiras:e.pedreira*.015*mr},ouro:{Impostos:c.pop*k.tax*.1*mg,'Comércio (edifícios)':e.mercado*.12*tr*mg}};
-  const cm=.5+.5*(c.cons??1);for(const r in P)for(const q in P[r])if(q!='Impostos')P[r][q]*=cm;// construções mal conservadas produzem menos
+   ferro:{Minas:e.mina*.07*c.fx.i*mr,Pedreiras:e.pedreira*.015*mr},ouro:{Impostos:(c.pop-hl)*k.tax*.1*mg*crMul(k,c),'Comércio (edifícios)':e.mercado*.12*tr*mg}};
+  const cm=cMul(k,c);for(const r in P)for(const q in P[r])if(q!='Impostos')P[r][q]*=cm;// conservação, criminalidade e emigração
   for(const r in P)for(const q in P[r]){st[r]+=P[r][q];L(k,r,q,P[r][q])}
   if(c.mt==null)c.mt=G.day+90+c.id%10;else if(G.day>=c.mt){upkeep(k,c);c.mt=G.day+60}// 1ª manutenção 90 dias depois; depois a cada 60
   if(e.ferreiro>0){// forja lenta: ~1 peça a cada 4 dias por Ferreiro cheio (0,0625/trabalhador/dia); cada peça sai arma OU armadura, ao acaso; 1 ferro cada
@@ -574,10 +574,7 @@ function econ(k){
  for(const a of G.A)if(a.k==k.id)for(const u in a.u){const g=a.u[u]*UN[u].up,f=UN[u].civ?0:a.u[u]*.05;st.ouro-=g;st.comida-=f;L(k,'ouro','Manutenção do exército',-g);L(k,'comida','Exército',-f)}
  k.starve=st.comida<0;if(k.starve)st.comida=0;
  k.broke=st.ouro<0;if(k.broke){st.ouro=0;let dd=0;for(const a of G.A)if(a.k==k.id)for(const u in a.u){if(!UN[u].civ)dd+=a.u[u]*.01;a.u[u]*=.99}}
- for(const c of cs){c.hous=20+(c.b.casa||0)*12*(Tt.ruas?1.25:1);
-  if(k.starve)c.pop=Math.max(5,c.pop*.992);
-  else if(c.pop<c.hous){const g=(.003+.007*(1-k.tax*1.6))*(Tt.ruas?1.2:1)*(Tt.estradas?1.1:1)*(MAP.t[c.y*G.W+c.x]==T.PA?.9:1);c.pop=Math.min(c.hous,c.pop*(1+g)+.03)}
-  else c.pop=Math.max(c.hous,c.pop*.997);k.pop+=c.pop}
+ for(const c of cs){c.hous=20+(c.b.casa||0)*12*(Tt.ruas?1.25:1);popTick(k,c);k.pop+=c.pop}
  if(k.res&&--k.res.l<=0){const t=k.res.t;k.tech[t]=1;k.res=null;log(`📚 ${k.name} descobriu ${TECH[t].n}`,k.id);if(!k.ai)msg(k.id,`Pesquisa concluída: ${TECH[t].n}`);
   if(t=='trilhas')refreshOwner();if(t=='pontes')cs.forEach(c=>c.rd=0)}}
 
@@ -596,8 +593,8 @@ function trade(){for(const k of G.K)k.tr={};
   const ta=a.tr[b.id]={},tb=b.tr[a.id]={},pb=postsBetween(a.id,b.id),mult=1+.25*(mkts(a.id)+mkts(b.id))+.6*pb;// entrepostos aumentam o volume
   for(const r of TRES)for(const[s,d,ts,td]of[[a,b,ta,tb],[b,a,tb,ta]]){
    if(ARMS.includes(r)&&!armsOK(s.id,d.id))continue;
-   const sur=(s.st[r]||0)-need(s,r)*(ARMS.includes(r)?1.2:1.5),def=need(d,r)-(d.st[r]||0);if(sur<=0||def<=0)continue;
-   const tf=tariff(d.id,s.id);let q=Math.min(sur*.05,def*.1,3*mult)*Math.max(0,1-tf*1.4);q=Math.min(q,d.st.ouro/MB[r]);if(q<.01)continue;
+   const poor=s.st.ouro<30+s.pop*.05,sur=(s.st[r]||0)-need(s,r)*(poor?1:ARMS.includes(r)?1.2:1.5)/* com pouco ouro vende até o limite da própria necessidade */,def=need(d,r)-(d.st[r]||0);if(sur<=0||def<=0)continue;
+   const tf=tariff(d.id,s.id);let q=Math.min(sur*(poor?.12:.05),def*.1,(poor?6:3)*mult)*Math.max(0,1-tf*1.4);q=Math.min(q,d.st.ouro/MB[r]);if(q<.01)continue;
    const cu=q*MB[r]*tf;if(cu>0){d.st.ouro+=cu;s.st.ouro-=cu;L(d,'ouro','Alfândega (imposto de importação)',cu);L(s,'ouro','Impostos pagos a outros reinos',-cu);td.alf=(td.alf||0)+cu}/* quem vende paga o imposto ao importador */
    s.st[r]-=q;d.st[r]+=q;d.st.ouro-=q*MB[r];s.st.ouro+=q*MB[r];L(s,r,'Exportação',-q);L(d,r,'Importação',q);L(s,'ouro','Vendas a outros reinos',q*MB[r]);L(d,'ouro','Compras de outros reinos',-q*MB[r]);ts[r]=(ts[r]||0)-q;td[r]=(td[r]||0)+q}
   for(const[k,t]of[[a,ta],[b,tb]]){const g=(.3+.15*mkts(k.id)+.4*(G.P||[]).filter(p=>p.k==k.id&&(p.h==a.id||p.h==b.id)).length)*(k.tech.estradas?1.05:1)*(k.tech.cunhagem?1.05:1);k.st.ouro+=g;t.ouro=g;L(k,'ouro','Comércio exterior',g)}}}
@@ -695,7 +692,7 @@ function roads(){for(const k of G.K){if(!k.alive||!k.tech.estradas)continue;cons
 // ---- comandos (jogador, bots e rede passam todos por aqui) ----
 function applyCmd(kid,c){const k=G.K[kid];if(!k||!k.alive||G.over)return;const st=k.st;
  if(G.phase=='place'){if(c.a=='place'&&!k.pos){const x=c.x|0,y=c.y|0,e=placeErr(kid,x,y);if(e)return msg(kid,e);k.pos=[x,y];log(`🚩 ${k.name} escolheu suas terras`);checkStart()}return}
- if(feudoCmd(kid,c))return;// vassalagem e entrepostos
+ if(feudoCmd(kid,c))return;if(popCmd(kid,c))return;// vassalagem e entrepostos
  const city=G.C.find(x=>x.id==c.city&&x.k==kid),army=G.A.find(x=>x.id==c.army&&x.k==kid),n=Math.max(1,Math.min(500,c.n|0));
  switch(c.a){
  case'tax':k.tax=clamp(+c.v||0,0,.6);break;
@@ -802,7 +799,7 @@ function aiTurn(k){const id=k.id,st=k.st,cs=citiesOf(id);if(!cs.length)return;k.
 // ---- passo de 1 dia ----
 function tick(){if(G.over||G.phase!='play')return;G.day++;const b0=G.K.map(k=>({...k.st}));
  for(const k of G.K)if(k.alive)econ(k);
- feudoTick();trade();for(const k of G.K)for(const r of RES)k.inc[r]=k.st[r]-b0[k.id][r];
+ feudoTick();trade();migrate();aiBorders();for(const k of G.K)for(const r of RES)k.inc[r]=k.st[r]-b0[k.id][r];
  if(G.day%3==0)for(const k of G.K)if(k.alive&&k.auto)for(const c of citiesOf(k.id))if(!c.q.length&&(k.ai||G.day-(c.ab||-99)>=30)){c.ab=G.day;// jogadores: no máximo 1 obra automática a cada 30 dias por cidade
   const b=chooseBuild(k,c);if(b&&k.ai&&!(b=='fazenda'&&(k.inc.comida||0)<0)&&k.st.madeira-(BLD[b].c.madeira||0)<(k._upk??=citiesOf(k.id).reduce((t,x)=>t+upkeepNeed(x).madeira,0))*.6)continue;/* bot guarda madeira para a manutenção */if(b){spend(k,BLD[b].c,1,'Construções');c.q.push({b,l:BLD[b].d,auto:1})}}
  for(const k of G.K)if(k.alive&&G.day%10==k.id%10)autoExpand(k);
@@ -843,7 +840,7 @@ function freeVassal(v,why){const V=G.K[v],s=V.sus;if(s==null)return;V.sus=null;i
 // o vassalo espelha a diplomacia do suserano: guerras, alianças, pactos e embargos
 function syncVassals(){for(const V of G.K){if(!V.alive||V.sus==null)continue;const s=V.sus,S=G.K[s];if(!S||!S.alive){freeVassal(V.id,'o suserano caiu');continue}
  for(const o of G.K){if(o.id==V.id)continue;if(o.id==s){G.rel[V.id][s]=G.rel[s][V.id]=2;continue}
-  const r=o.sus==s?2:G.rel[s][o.id];G.rel[V.id][o.id]=G.rel[o.id][V.id]=r;G.emb[V.id][o.id]=G.emb[s][o.id];G.emb[o.id][V.id]=G.emb[o.id][s];if(G.ea){G.ea[V.id][o.id]=G.ea[s][o.id];G.ea[o.id][V.id]=G.ea[o.id][s]}
+  const r=o.sus==s?2:G.rel[s][o.id];G.rel[V.id][o.id]=G.rel[o.id][V.id]=r;G.emb[V.id][o.id]=G.emb[s][o.id];G.emb[o.id][V.id]=G.emb[o.id][s];if(G.ea){G.ea[V.id][o.id]=G.ea[s][o.id];G.ea[o.id][V.id]=G.ea[o.id][s]}if(G.fb)G.fb[V.id][o.id]=G.fb[s][o.id];
   const pk=rk(s,o.id);if(G.pna[pk])G.pna[rk(V.id,o.id)]=G.pna[pk];else delete G.pna[rk(V.id,o.id)]}}}
 // capital do suserano tomada: vassalos se rebelam
 function capitalFell(o){for(const V of vassalsOf(o))freeVassal(V.id,'a capital do suserano caiu')}
@@ -854,7 +851,7 @@ function feudoTick(){G.P=G.P||[];syncVassals();
 // comandos novos; devolve true se tratou
 function feudoCmd(kid,c){const k=G.K[kid];
  if(k.sus!=null){
-  if(['war','offer','embargo','embargoA'].includes(c.a)){msg(kid,`Como subreino, a diplomacia segue ${G.K[k.sus].name}`);return true}
+  if(['war','offer','embargo','embargoA','fronteira'].includes(c.a)){msg(kid,`Como subreino, a diplomacia segue ${G.K[k.sus].name}`);return true}
   if(c.a=='settle'){msg(kid,'Subreinos não podem fundar novas cidades');return true}
   if(c.a=='recruit'){const U=UN[c.u];if(U&&U.civ&&c.u=='colono'){msg(kid,'Subreinos não podem fundar novas cidades');return true}
    if(U&&!U.civ&&troops(kid)+Math.max(1,c.n|0)>VASARMY){msg(kid,`Subreinos podem ter no máximo ${VASARMY} soldados`);return true}}}
@@ -872,6 +869,49 @@ function feudoCmd(kid,c){const k=G.K[kid];
   army.u.mercador--;if(army.u.mercador<=0)delete army.u.mercador;if(!Object.keys(army.u).length)G.A=G.A.filter(a=>a!=army);
   log(`🏪 ${k.name} instalou um entreposto perto de ${G.K[p.h].name}`);return true}
  return false}
+
+// ---- população: sem-teto, criminalidade e imigração (v0.37) ----
+// sem-teto = moradores além das casas (não trabalham nem pagam imposto)
+const homeless=c=>Math.max(0,c.pop-(c.hous||20));
+// produção da cidade: conservação × criminalidade × emigração do reino
+const crMul=(k,c)=>(1-.003*(c.cr||0))*emMul(k);
+const emMul=k=>1-Math.min(.2,(k.em||0)*40);// muita gente saindo: até −20% de produção
+const cMul=(k,c)=>(.5+.5*(c.cons??1))*crMul(k,c);
+function popTick(k,c){const Tt=k.tech,hl=homeless(c),gm=1-Math.min(.6,(k.em||0)*150);// emigração freia o crescimento (até −60%)
+ if(k.starve)c.pop=Math.max(5,c.pop*.992);
+ else if(c.pop<c.hous){const g=(.002+.0045*(1-k.tax*1.6))*gm*(Tt.ruas?1.2:1)*(Tt.estradas?1.1:1)*(MAP.t[c.y*G.W+c.x]==T.PA?.9:1);c.pop=Math.min(c.hous,c.pop*(1+g)+.015)}
+ else c.pop+=c.pop*.0003*gm;// casas cheias: uma pequena parte nasce sem teto
+ if(hl>0)c.pop-=hl*.004;// sem-teto morrem ou vão embora aos poucos
+ // criminalidade 0–100: sobe com sem-teto e imigrantes recentes, fome e falência; Quartel ajuda a conter
+ c.im=(c.im||0)*.995;const p=Math.max(1,c.pop),tg=clamp(100*(homeless(c)/p*1.6+c.im/p)+(k.starve?15:0)+(k.broke?10:0)-(c.b.quartel?8:0),0,100);
+ const o=c.cr||0;c.cr=o+(tg-o)*.01;
+ if(c.cr>.5){const d=c.pop*c.cr*.000015;c.pop-=d;k.crd=(k.crd||0)+d}// mortes por crime
+ if(!k.ai&&o<40&&c.cr>=40)msg(k.id,`${c.n}: a criminalidade passou de 40% e está matando gente e travando a produção`);
+ c.pop=Math.max(5,c.pop)}
+// atratividade: estoque (em ouro) por habitante, imposto, fome, crime e casas livres
+function attract(k){let v=k.st.ouro;for(const r of TRES)v+=(k.st[r]||0)*MB[r];const cs=citiesOf(k.id);let fr=0,cr=0;for(const c of cs){fr+=Math.max(0,c.hous-c.pop);cr+=(c.cr||0)*c.pop}
+ const p=Math.max(30,k.pop);k._cr=cr/p;
+ return Math.sqrt(Math.max(0,v)/p+1)*(1-k.tax*.8)*(k.starve?.3:1)*(1-k._cr/150)*(1+Math.min(.3,fr/p))}
+// a cada 5 dias: gente sai do reino menos atraente para o mais atraente (sem guerra e com a fronteira aberta)
+function migrate(){if(G.day%5)return;if(!G.fb)G.fb=G.K.map(()=>Array(G.K.length).fill(0));if(!G.mg)G.mg=G.K.map(()=>Array(G.K.length).fill(0));if(!G.mgt)G.mgt=G.K.map(()=>Array(G.K.length).fill(0));
+ const L=G.K.filter(k=>k.alive&&k.pop>20&&citiesOf(k.id).length),A={};for(const k of L)A[k.id]=attract(k);
+ for(const k of L){const fl=[];let tot=0;
+  for(const o of L){if(o==k||atWar(k.id,o.id)||G.fb[o.id][k.id])continue;const r=A[o.id]/Math.max(.01,A[k.id]);if(r<1.15)continue;const f=k.pop*.004*Math.min(2,r-1.15);fl.push([o,f]);tot+=f}
+  const cap=k.pop*.006,sc=tot>cap?cap/tot:1;let out=0;
+  const mv={};for(const[o,f0]of fl){const n=f0*sc;if(n<.05)continue;const m=movePeople(k,o,n);out+=m;mv[o.id]=m;G.mgt[k.id][o.id]+=m}
+  for(let j=0;j<G.mg[k.id].length;j++)G.mg[k.id][j]=G.mg[k.id][j]*.9+(mv[j]||0)*.1;// média de pessoas por 5 dias
+  k.em=(k.em||0)*.85+out/Math.max(30,k.pop)*.15}}
+function movePeople(k,o,n){const fc=citiesOf(k.id).sort((a,b)=>homeless(b)-homeless(a)||b.pop-a.pop),tc=citiesOf(o.id);if(!fc.length||!tc.length)return 0;
+ let left=n;for(const c of fc){const t=Math.min(left,Math.max(0,c.pop-10)*.05+homeless(c));if(t<=0)continue;c.pop-=t;left-=t;if(left<=.01)break}
+ const m=n-Math.max(0,left);if(m<=0)return 0;const d=tc.sort((a,b)=>(b.hous-b.pop)-(a.hous-a.pop)||b.pop-a.pop)[0];// vão para a cidade com mais casas livres (se não houver, viram sem-teto)
+ d.pop+=m;d.im=(d.im||0)+m;return m}
+// fechar a fronteira: G.fb[eu][outro]=1 impede a entrada de imigrantes vindos do outro reino
+function popCmd(kid,c){if(c.a!='fronteira')return false;const k=G.K[kid],o=c.to;if(o==kid||!G.K[o])return true;if(!G.fb)G.fb=G.K.map(()=>Array(G.K.length).fill(0));
+ const v=c.v?1:0;if(G.fb[kid][o]!=v){G.fb[kid][o]=v;log(v?`🚧 ${k.name} fechou a fronteira para imigrantes de ${G.K[o].name}`:`🚪 ${k.name} reabriu a fronteira para ${G.K[o].name}`)}return true}
+// bots: fecham a fronteira para quem mais manda gente quando o crime passa de 25%, e reabrem quando cai abaixo de 10%
+function aiBorders(){if(G.day%30)return;for(const k of G.K){if(!k.alive||!k.ai||k.sus!=null)continue;const cr=k._cr||0;
+ if(cr>25){let b=-1,v=.5;for(const o of G.K)if(o.id!=k.id&&!G.fb[k.id][o.id]&&G.mg[o.id][k.id]>v){v=G.mg[o.id][k.id];b=o.id}if(b>=0)popCmd(k.id,{a:'fronteira',to:b,v:1})}
+ else if(cr<10)for(const o of G.K)if(G.fb[k.id][o.id]&&Math.random()<.2)popCmd(k.id,{a:'fronteira',to:o.id,v:0})}}
 
 // ===== PARTE 4: RENDERIZAÇÃO E ENTRADA =====
 const TS=16;let CV,CX,terrC,ownC,roadC;const cam={x:0,y:0,z:2},RS={ov:-1,rv:-1},SC={};
@@ -1388,7 +1428,7 @@ const TI={reino:'reino',mundo:'reinos',eco:'economia',cidades:'cidades',exer:'ex
 const KN=k=>`${flagImg(k.flag)} <b class=kn style="color:${k.col}">${k.name}</b>`;
 const fmc=n=>{const a=Math.abs(n);return a>=1e4?Math.round(n/1e3)+'k':a>=1e3?(n/1e3).toFixed(1)+'k':fm(n)};// números curtos no topo
 // aba Estoque da cidade: armas e armaduras do reino e a forja desta cidade
-function stockTab(c){const k=myK(),me=NET.me,n=troops(me),e=c.emp||{},T=k.tech,vm=k.sus!=null?.75:1,mr=(T.ferramentas?1.06:1)*vm,cap=(e.ferreiro||0)*FORJA*mr*(.5+.5*(c.cons??1)),eb=k.eb||{};
+function stockTab(c){const k=myK(),me=NET.me,n=troops(me),e=c.emp||{},T=k.tech,vm=k.sus!=null?.75:1,mr=(T.ferramentas?1.06:1)*vm,cap=(e.ferreiro||0)*FORJA*mr*cMul(k,c),eb=k.eb||{};
  const dl=r=>{const v=k.inc[r]||0;return`<td class=${v>=0?'up':'dn'}>${v>=0?'+':''}${v.toFixed(2)}/dia</td>`};
  const rn=r=>reserveNeed(me,r),row=r=>`<tr><td>${RI[r]} ${r=='armas'?'Armas':'Armaduras'}</td><td><b>${fm(k.st[r]||0)}</b></td>${dl(r)}<td>${rn(r)>0?`<span class=dn>faltam ${fm(rn(r))}</span>`:''}</td></tr>`;
  let h=`<h4>Equipamento solto no estoque</h4><table>${row('armas')}${row('armaduras')}</table><small>Espadachim e cavalaria usam 1 arma e 1 armadura; arqueiro e balestreiro só 1 armadura (cota de malha); catapulta e canhão nada. Soldado treinado sem o equipamento espera na reserva da cidade. O que sobra no estoque é vendido a outros reinos. Armadura dá +10% de vida, e o equipamento morre junto com o soldado.</small>`;
@@ -1403,7 +1443,7 @@ const P={};
 P.reino=()=>{const k=myK(),cs=citiesOf(k.id);
  return`<h3>${k.name}</h3><p>${flagImg(k.flag,28)} Capital: <b>${(cs.find(c=>c.cap)||{}).n||'—'}</b> · 🏘 ${cs.length} cidades · 👥 ${fm(k.pop)} · 🛡 ${fm(power(k.id))}</p>
  <table>${RES.map(r=>`<tr><td>${RI[r]} ${r}</td><td><b>${fm(k.st[r])}</b></td><td class=${k.inc[r]>=0?'up':'dn'}>${k.inc[r]>=0?'+':''}${fm(k.inc[r]||0)}/dia</td></tr>`).join('')}</table>
- ${k.starve?'<p class=warn>'+icon('icones/fome_16x16')+' Fome! A população está diminuindo. Construa fazendas ou retome o comércio.</p>':''}${k.broke?'<p class=warn>⚠ Sem ouro! As tropas estão desertando.</p>':''}
+ ${k.starve?'<p class=warn>'+icon('icones/fome_16x16')+' Fome! A população está diminuindo. Construa fazendas ou retome o comércio.</p>':''}${k.broke?'<p class=warn>⚠ Sem ouro! As tropas estão desertando.</p>':''}${popBox(k)}
  ${k.sus!=null?`<p class=warn>👑 Você é vassalo de <b>${G.K[k.sus].name}</b>: produção −25%, no máximo ${VASARMY} soldados, a diplomacia segue o suserano e não pode fundar cidades. Se a capital dele cair, você se rebela.</p>`:''}
  ${vassalsOf(k.id).length?`<h4>Vassalos</h4><p>${vassalsOf(k.id).map(v=>`${flagImg(v.flag)} ${v.name} <small>(antes ${v.on||v.name}) · 🏘 ${citiesOf(v.id).length}</small>`).join('<br>')}</p>`:''}
  ${(G.P||[]).some(p=>p.k==k.id)?`<h4>Entrepostos</h4><p>${G.P.filter(p=>p.k==k.id).map(p=>`🏪 (${p.x},${p.y}) — com ${p.h!=null?G.K[p.h].name+(canTrade(k.id,p.h)?' · ativo':' · parado (guerra/embargo)'):'ninguém por perto'}`).join('<br>')}</p>`:''}
@@ -1415,7 +1455,7 @@ P.reino=()=>{const k=myK(),cs=citiesOf(k.id);
 P.mundo=()=>{const me=NET.me,inc=G.offers.filter(f=>f.t==me),tn={paz:'a paz',alianca:'uma aliança',pna:'um pacto de não agressão (1 ano)',vas:'que você se torne vassalo dele (vira "Subreino provincial": produção −25%, exército limitado, sem diplomacia própria e sem novas cidades)'};
  let h=`<h3>Reinos do mundo</h3><div class=awn></div><small>O comércio entre as populações é automático: cada reino envia o que sobra e recebe o que falta, pagando em ouro. Guerra ou embargo interrompem as trocas.</small>`;
  const mt=UI.mt||'lista';h+=`<div class=subtabs>${[['lista','🌍 Reinos'],['dip','📜 Diplomacia'],['est','📊 Estatísticas']].map(([t,l])=>`<button class="${mt==t?'on':''}" data-act="mt:${t}">${l}</button>`).join('')}</div>`;
- if(mt=='dip')return h+dipSec(inc,tn);if(mt=='est')return h+estSec();
+ if(mt=='dip')return h+dipSec(inc,tn);if(mt=='est')return h+estSec()+migSec();
  if(inc.length)h+=`<h4>Propostas recebidas</h4>`+inc.map(f=>`<div class=card>${KN(G.K[f.f])} propõe ${tn[f.ty]}<br>${BT('Aceitar',{a:'reply',id:f.id,ok:1})}${BT('Recusar',{a:'reply',id:f.id,ok:0},0,'red')}</div>`).join('');
  h+=`<h4>Reinos</h4>`+[...G.K].sort((a,b)=>b.alive-a.alive||b.pop-a.pop).map(k=>{
   const cs=citiesOf(k.id),cap=(cs.find(c=>c.cap)||{}).n;
@@ -1425,9 +1465,9 @@ P.mundo=()=>{const me=NET.me,inc=G.offers.filter(f=>f.t==me),tn={paz:'a paz',ali
   if(k.id==me){const n=Object.keys(k.tr).length;return s+`<br><small>💱 Comerciando com ${n} reino(s)</small></div>`}
   if(k.sus!=null||myK().sus!=null)return s+'</div>';// vassalos não negociam por conta própria
   const r=G.rel[me][k.id],em=G.emb[me][k.id],et=G.emb[k.id][me];
-  s+=`<br>${relN(r)} · ${r==1?'⛔ sem comércio (guerra)':em?icon('icones/embargo_16x16')+' você embargou':et?icon('icones/embargo_16x16')+' eles embargaram você':icon('icones/comercio_ativo_16x16')+' comércio ativo'}${G.ea&&G.ea[me][k.id]?'<br>'+icon('icones/embargo_armas_16x16')+' você não vende armas a eles':''}${G.ea&&G.ea[k.id][me]?'<br>'+icon('icones/embargo_armas_16x16')+' eles não vendem armas a você':''}`;
+  s+=`<br>${relN(r)} · ${r==1?'⛔ sem comércio (guerra)':em?icon('icones/embargo_16x16')+' você embargou':et?icon('icones/embargo_16x16')+' eles embargaram você':icon('icones/comercio_ativo_16x16')+' comércio ativo'}${G.ea&&G.ea[me][k.id]?'<br>'+icon('icones/embargo_armas_16x16')+' você não vende armas a eles':''}${G.ea&&G.ea[k.id][me]?'<br>'+icon('icones/embargo_armas_16x16')+' eles não vendem armas a você':''}${G.fb&&G.fb[me]?.[k.id]?'<br>🚧 sua fronteira está fechada para imigrantes deles':''}${G.fb&&G.fb[k.id]?.[me]?'<br>🚧 a fronteira deles está fechada para o seu povo':''}`;
   if(canTrade(me,k.id))s+=`<br>${flows(myK().tr[k.id])}`;
-  return s+`<br>${r!=1?BT('Declarar guerra',{a:'war',to:k.id},0,'red'):BT('Propor paz',{a:'offer',to:k.id,ty:'paz'})}${r==0?BT('Propor aliança',{a:'offer',to:k.id,ty:'alianca'}):''}${BT(em?'Retomar comércio':'Embargar',{a:'embargo',to:k.id,v:em?0:1})}${BT(G.ea&&G.ea[me][k.id]?'Liberar venda de armas':'Embargar armas',{a:'embargoA',to:k.id,v:G.ea&&G.ea[me][k.id]?0:1})}${r==0&&!pnaOn(me,k.id)?BT('Propor pacto de não agressão',{a:'offer',to:k.id,ty:'pna'}):''}${myK().tech.vassalagem&&!vassalsOf(k.id).length?BT('Propor vassalagem',{a:'offer',to:k.id,ty:'vas'}):''}${pnaOn(me,k.id)?`<br><small>📜 Pacto de não agressão até o ano ${Math.floor(G.pna[rk(me,k.id)]/360)+1}, dia ${G.pna[rk(me,k.id)]%360}</small>`:''}</div>`}).join('');
+  return s+`<br>${r!=1?BT('Declarar guerra',{a:'war',to:k.id},0,'red'):BT('Propor paz',{a:'offer',to:k.id,ty:'paz'})}${r==0?BT('Propor aliança',{a:'offer',to:k.id,ty:'alianca'}):''}${BT(em?'Retomar comércio':'Embargar',{a:'embargo',to:k.id,v:em?0:1})}${BT(G.ea&&G.ea[me][k.id]?'Liberar venda de armas':'Embargar armas',{a:'embargoA',to:k.id,v:G.ea&&G.ea[me][k.id]?0:1})}${BT(G.fb&&G.fb[me]?.[k.id]?'Abrir fronteira':'Fechar fronteira',{a:'fronteira',to:k.id,v:G.fb&&G.fb[me]?.[k.id]?0:1})}${r==0&&!pnaOn(me,k.id)?BT('Propor pacto de não agressão',{a:'offer',to:k.id,ty:'pna'}):''}${myK().tech.vassalagem&&!vassalsOf(k.id).length?BT('Propor vassalagem',{a:'offer',to:k.id,ty:'vas'}):''}${pnaOn(me,k.id)?`<br><small>📜 Pacto de não agressão até o ano ${Math.floor(G.pna[rk(me,k.id)]/360)+1}, dia ${G.pna[rk(me,k.id)]%360}</small>`:''}</div>`}).join('');
  return h};
 const DT=d=>`ano ${Math.floor(d/360)+1}, dia ${d%360}`;
 function dipSec(inc,tn){const me=NET.me,k=myK(),alf=(k.eb&&k.eb.ouro&&k.eb.ouro['Alfândega (imposto de importação)'])||0;
@@ -1445,6 +1485,14 @@ function dipSec(inc,tn){const me=NET.me,k=myK(),alf=(k.eb&&k.eb.ouro&&k.eb.ouro[
  const E=[],I=[];for(const a of G.K)for(const b of G.K){if(a.id==b.id||!a.alive||!b.alive)continue;if(G.emb[a.id][b.id])E.push({m:a.id==me||b.id==me,h:`${KN(a)} <small>embarga</small> ${KN(b)}`});if(G.ea&&G.ea[a.id][b.id])E.push({m:a.id==me||b.id==me,h:`${KN(a)} <small>não vende armas a</small> ${KN(b)}`});if(a.ex&&a.ex[b.id])I.push({m:a.id==me||b.id==me,h:`${KN(a)} <small>isenta</small> ${KN(b)} <small>do imposto de importação</small>`})}
  h+=sec('🚫 Embargos',E,'Nenhum embargo.')+sec('💱 Isenções de imposto',I,'Nenhuma isenção. Aliados dos bots são isentos automaticamente.');
  return h}
+// população do reino: sem-teto, crime, imigração e emigração
+function popBox(k){const cs=citiesOf(k.id),hl=cs.reduce((t,c)=>t+homeless(c),0),cr=cs.reduce((t,c)=>t+(c.cr||0)*c.pop,0)/Math.max(1,k.pop),inn=G.K.reduce((t,o)=>t+((G.mg&&G.mg[o.id]?.[k.id])||0),0)*6,out=G.K.reduce((t,o)=>t+((G.mg&&G.mg[k.id]?.[o.id])||0),0)*6,ed=1-emMul(k);
+ return`<h4>👥 População</h4><table><tr><td>🏚 Sem-teto</td><td>${fm(hl)}</td></tr><tr><td>⚖ Criminalidade média</td><td class=${cr>25?'dn':''}>${cr.toFixed(0)}%</td></tr><tr><td>🧳 Imigrantes chegando</td><td>${inn.toFixed(1)}/mês</td></tr><tr><td>🚶 Emigrantes saindo</td><td class=${out>1?'dn':''}>${out.toFixed(1)}/mês</td></tr>${ed>.005?`<tr><td colspan=2 class=dn>Muita gente saindo: produção −${Math.round(ed*100)}% e crescimento menor</td></tr>`:''}</table>`}
+function migSec(){const K=G.K.filter(k=>k.alive),me=NET.me,r=[];if(!G.mg)return'';for(const a of G.K)for(const b of G.K){const v=(G.mg[a.id]?.[b.id]||0)*6,t=G.mgt?.[a.id]?.[b.id]||0;if(v>.05||t>1)r.push([a,b,v,t])}
+ r.sort((x,y)=>y[2]-x[2]||y[3]-x[3]);
+ return`<h4>🧳 Imigração entre reinos</h4>`+(r.length?`<table><tr><td><small>De → Para</small></td><td><small>Por mês</small></td><td><small>Total</small></td></tr>`+r.slice(0,14).map(([a,b,v,t])=>`<tr${a.id==me||b.id==me?' style="font-weight:bold"':''}><td>${flagImg(a.flag,12)} <small>${a.name}</small> → ${flagImg(b.flag,12)} <small>${b.name}</small></td><td>${v.toFixed(1)}</td><td>${fm(t)}</td></tr>`).join('')+'</table>':'<p><small>Ninguém mudando de reino por enquanto.</small></p>')+
+ `<small>As pessoas se mudam para reinos com mais estoque por habitante, imposto menor, casas livres, sem fome e com pouco crime. Guerra e fronteira fechada impedem.</small>`+
+ `<h4>⚖ Criminalidade</h4><table>${K.map(k=>{const cs=citiesOf(k.id),cr=cs.reduce((t,c)=>t+(c.cr||0)*c.pop,0)/Math.max(1,k.pop);return`<tr><td>${flagImg(k.flag,12)} <small>${k.name}</small></td><td class=${cr>25?'dn':''}>${cr.toFixed(0)}%</td><td><small>${fm(cs.reduce((t,c)=>t+homeless(c),0))} sem-teto</small></td></tr>`}).join('')}</table>`}
 function estSec(){const K=G.K.filter(k=>k.alive),me=NET.me,top={};let h=`<h4>Produção e consumo do mundo (por dia)</h4><table><tr><td></td><td><small>Produz</small></td><td><small>Consome</small></td><td><small>Negociado</small></td></tr>`;
  for(const r of TRES){let P=0,C=0,T=0;top[r]={ex:[null,0],im:[null,0]};
   for(const k of K){const e=(k.eb&&k.eb[r])||{};for(const c in e){const v=e[c];if(c=='Exportação'){T-=v;if(-v>top[r].ex[1])top[r].ex=[k,-v]}else if(c=='Importação'){if(v>top[r].im[1])top[r].im=[k,v]}else if(v>0)P+=v;else C-=v}}
@@ -1465,8 +1513,8 @@ P.eco=()=>{const k=myK(),eb=k.eb||{};let h=`<h3>Economia</h3><small>Produção �
   <small>Produção <b class=up>+${P.toFixed(1)}</b> · Consumo <b class=dn>−${C.toFixed(1)}</b> · Saldo <b class=${S>=0?'up':'dn'}>${S>=0?'+':''}${S.toFixed(1)}/dia</b>${S<-.05&&st>0?` · <span class=dn>acaba em ~${Math.ceil(st/-S)} dias</span>`:''}</small>
   ${pos.length?`<div class=ecog>${pos.map(row).join('')}</div>`:''}${neg.length?`<div class=ecog>${neg.map(row).join('')}</div>`:''}${!L.length?'<small>Sem movimento.</small>':''}</div>`}
  const cs=citiesOf(NET.me);
- h+=`<h4>Produção por cidade (hoje)</h4><table><tr><td></td>${['comida','madeira','pedra','ferro','armas','armaduras','ouro'].map(r=>`<td>${RI[r]}</td>`).join('')}</tr>`+cs.map(c=>{const e=c.emp||{},T=k.tech,vm=k.sus!=null?.75:1,mf=(T.rotacao?1.08:1)*vm,mr=(T.ferramentas?1.06:1)*vm,mg=(T.cunhagem?1.05:1)*vm,cm=.5+.5*(c.cons??1),fc=k.st.ferro>=11?(e.ferreiro||0)*FORJA*mr*cm:0,far=fc/2,fa=fc/2;
-  const v=[(e.fazenda*FAZ*c.fx.f+e.estaleiro*.2*cWa(c))*mf*cm-c.pop*.1,e.madeireira*.15*c.fx.w*mr*cm,e.pedreira*.1*c.fx.s*mr*cm,(e.mina*.07*c.fx.i+e.pedreira*.015)*mr*cm-fc,fa,far,c.pop*k.tax*.1*mg];
+ h+=`<h4>Produção por cidade (hoje)</h4><table><tr><td></td>${['comida','madeira','pedra','ferro','armas','armaduras','ouro'].map(r=>`<td>${RI[r]}</td>`).join('')}</tr>`+cs.map(c=>{const e=c.emp||{},T=k.tech,vm=k.sus!=null?.75:1,mf=(T.rotacao?1.08:1)*vm,mr=(T.ferramentas?1.06:1)*vm,mg=(T.cunhagem?1.05:1)*vm,cm=cMul(k,c),fc=k.st.ferro>=11?(e.ferreiro||0)*FORJA*mr*cm:0,far=fc/2,fa=fc/2;
+  const v=[(e.fazenda*FAZ*c.fx.f+e.estaleiro*.2*cWa(c))*mf*cm-c.pop*.1,e.madeireira*.15*c.fx.w*mr*cm,e.pedreira*.1*c.fx.s*mr*cm,(e.mina*.07*c.fx.i+e.pedreira*.015)*mr*cm-fc,fa,far,(c.pop-homeless(c))*k.tax*.1*mg*crMul(k,c)];
   return`<tr><td><small>${c.cap?'★':''}${c.n}</small></td>${v.map((x,i)=>`<td class=${x>=0?(i?'':'up'):'dn'}><small>${x>=0&&!i?'+':''}${(x||0).toFixed(1)}</small></td>`).join('')}</tr>`}).join('')+`</table><small>🌾 já descontado o que a própria cidade come. Ferreiros gastam 1 ferro por peça. Ouro = impostos.</small>`;
  return h};
 P.cidades=()=>`<h3>Cidades</h3>`+vassalsOf(NET.me).map(v=>`<div class=card>${flagImg(v.flag)} <b>${v.name}</b> <small>vassalo (antes ${v.on||v.name})</small><br><small>${citiesOf(v.id).map(c=>`${c.cap?'★ ':''}${c.n} (${Math.floor(c.pop)})`).join(' · ')}</small></div>`).join('')+citiesOf(NET.me).map(c=>`<div class=card>${NV(`${c.cap?'★ ':''}${c.n}`,'cidade',c.id,'lnk')}
@@ -1493,7 +1541,8 @@ P.cidade=()=>{const c=G.C.find(x=>x.id==UI.city);if(!c)return'Cidade não existe
  if(ct=='geral'){h+=`<div class=row><input id=cren value="${c.n}" maxlength=18 style="width:150px"><button data-act="ren:${c.id}">✎ Renomear</button></div>`;
  if(c.sg)h+=`<p class=warn>⚔ Sob cerco de ${G.K[c.sk]?.name||'inimigos'}: ${Math.round(clamp(1-c.def/defMax(c),0,1)*100)}% tomada</p>`;
  {const nd=upkeepNeed(c),cs=c.cons??1,nx=Math.max(0,(c.mt??G.day+90)-G.day);h+=`<p${cs<.8?' class=warn':''}><small>${icon('icones/manutencao_16x16')} Conservação <b>${Math.round(cs*100)}%</b>${cs<1?` (produção −${Math.round((1-cs)*50)}%)`:''} · manutenção automática em ${nx} dias: ${RI.madeira}${fm(nd.madeira)}${nd.pedra>.05?' '+RI.pedra+fm(nd.pedra):''}</small></p>`}
- if(c.pop>=c.hous-.5)h+=`<p class=warn>🏠 Moradia cheia: construa Casas para a cidade crescer.</p>`;
+ {const hl=homeless(c),cr=c.cr||0;h+=`<p${cr>25||hl>5?' class=warn':''}><small>🏚 Sem-teto <b>${fm(hl)}</b> · ⚖ Criminalidade <b>${cr.toFixed(0)}%</b>${cr>=1?` (produção −${Math.round(cr*.3)}%, mortes)`:''}${(c.im||0)>.5?` · 🧳 ${fm(c.im)} imigrantes recentes`:''}</small></p>`}
+ if(c.pop>=c.hous-.5)h+=`<p class=warn>🏠 Moradia cheia: construa Casas. Quem nasce ou chega sem casa vira sem-teto, não trabalha e aumenta o crime.</p>`;
  h+=`<h4>Edifícios e trabalhadores (${Math.floor(c.idle)} ociosos)</h4><small>− / + limita quantos trabalham em cada tipo (o resto vai para os outros). 🗑 demole uma unidade e devolve 30% dos materiais.</small><table>`+Object.keys(BLD).filter(b=>c.b[b]).map(b=>{const mx=c.b[b]*BLD[b].j,lim=c.wl&&c.wl[b]!=null?c.wl[b]:null,st=Math.max(1,Math.round(BLD[b].j/2));
   return`<tr><td>${BLD[b].n} ×${c.b[b]}</td><td>${BLD[b].j?`${Math.floor(c.emp[b]||0)}/${lim==null?mx:Math.min(lim,mx)} trab.${lim!=null?' <small>(limite)</small>':''}`:''}</td>
   <td style="white-space:nowrap">${BLD[b].j?`<button class=sm data-act="wl:${c.id}:${b}:${Math.max(0,(lim==null?mx:Math.min(lim,mx))-st)}">−</button><button class=sm data-act="wl:${c.id}:${b}:${(lim==null?mx:lim)+st>=mx?-1:(lim==null?mx:lim)+st}">+</button>`:''}
@@ -1690,7 +1739,7 @@ function enterGame(){NET.started=1;if(NET.mode=='client')computeOwner();$('#menu
   if(loop.lt)PERF.ft.push(n-loop.lt);loop.lt=n;
   if(loadStep())return;// tela de carregamento: monta o mapa antes de mostrar
   const t0=performance.now();draw();const d=performance.now()-t0;PERF.dr.push(d);if(d<8){if(G&&G.phase=='place')tbPrefetch(12);else ckPrefetch(3)}})(0);setInterval(drawMini,500);setInterval(uiRefresh,800);uiRefresh()}
-function snap(){const lk=G.log.length+'|'+JSON.stringify(G.log[G.log.length-1]||0);const s={t:'snap',day:G.day,phase:G.phase,K:G.K,C:G.C,A:G.A,P:G.P||[],rel:G.rel,emb:G.emb,ea:G.ea||[],wd:G.wd,pna:G.pna,offers:G.offers,rv:G.rv,ov:G.ov,over:G.over,nid:G.nid,sp:NET.speed,pz:NET.paused};
+function snap(){const lk=G.log.length+'|'+JSON.stringify(G.log[G.log.length-1]||0);const s={t:'snap',day:G.day,phase:G.phase,K:G.K,C:G.C,A:G.A,P:G.P||[],rel:G.rel,emb:G.emb,ea:G.ea||[],fb:G.fb||[],mg:G.mg||[],mgt:G.mgt||[],wd:G.wd,pna:G.pna,offers:G.offers,rv:G.rv,ov:G.ov,over:G.over,nid:G.nid,sp:NET.speed,pz:NET.paused};
  if(lk!=NET.lastLog||G.day%20==0){s.log=G.log;NET.lastLog=lk}// crônica só quando muda (e a cada 20 dias para quem entrou depois)
  if(G.rv!=NET.lastRv||G.day%20==0){s.roads=G.roads;NET.lastRv=G.rv}return encS(s)}
 // números com 2 casas decimais: o pacote fica ~40% menor
@@ -1745,7 +1794,7 @@ function joinRoom(){if(noPeer())return;const code=$('#mCode').value.trim().toUpp
    else if(d.t=='flag'){NET.flag=d.f;renderFlags();mmsg('Sua bandeira já estava em uso — você recebeu outra. Aguardando o anfitrião...')}
    else if(d.t=='lobby'){sfx('partida/jogador_entrou');$('#lobby').hidden=false;$('#lobby').innerHTML=`<small>Sala</small><div class=plate>${code}</div><b>Jogadores</b>${plist(d.l)}`}
    else if(d.t=='start'&&d.re&&G&&G.seed==d.seed){NET.me=d.me;toast('🔌 Reconectado!')}
-   else if(d.t=='start'){NET.me=d.me;NET.rj=d.re?1:0;MAP=genMap(d.seed,d.W,d.H,d.mt||0);G={seed:d.seed,W:d.W,H:d.H,mt:d.mt||0,day:0,phase:'place',K:[],C:[],A:[],rel:[],emb:[],ea:[],wd:{},pna:{},offers:[],log:[],roads:[],rv:-1,ov:-1};initDerived()}
+   else if(d.t=='start'){NET.me=d.me;NET.rj=d.re?1:0;MAP=genMap(d.seed,d.W,d.H,d.mt||0);G={seed:d.seed,W:d.W,H:d.H,mt:d.mt||0,day:0,phase:'place',K:[],C:[],A:[],rel:[],emb:[],ea:[],fb:[],mg:[],wd:{},pna:{},offers:[],log:[],roads:[],rv:-1,ov:-1};initDerived()}
    else if(d.t=='snap'&&G){NET.sn=(NET.sn||0)+1;const first=!G.K.length;NET.speed=d.sp;NET.paused=d.pz;delete d.sp;delete d.pz;Object.assign(G,d);if(first)enterGame()}})};
  p.on('open',()=>{if(!NET.host)link()})}
 window.addEventListener('load',()=>loadGfx(()=>{for(const r of RES)RI[r]=icon(`icones/${r}_16x16`,16);initFonts();
