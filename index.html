@@ -1755,6 +1755,11 @@ function initUI(){
  const ms=v=>{mini.hidden=!v;document.body.classList.toggle('minion',v)};$('#zmap').onclick=()=>ms(mini.hidden);ms(innerWidth>=760);
  $('#zin').onclick=()=>zoomAt(innerWidth/2,innerHeight/2,cam.z*1.3);$('#zout').onclick=()=>zoomAt(innerWidth/2,innerHeight/2,cam.z/1.3)}
 
+/* TURN próprio: preencha host/user/pass depois de montar o servidor (ver TURN_PROPRIO.md). Vazio = só STUN. */
+const TURN={host:'',user:'',pass:''};
+function iceCfg(){const s=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.nextcloud.com:443'}];
+ if(TURN.host)s.push({urls:[`stun:${TURN.host}:3478`,`turn:${TURN.host}:3478?transport=udp`,`turn:${TURN.host}:3478?transport=tcp`],username:TURN.user,credential:TURN.pass});
+ return{config:{iceServers:s,iceCandidatePoolSize:2}}}
 // ===== PARTE 6: REDE (PeerJS, host autoritativo) E MENU =====
 const NET={mode:'solo',me:0,speed:1,paused:false,peer:null,conns:[],host:null,lobby:[],acc:0,lastB:0,lastRv:-1,started:0,code:'',flag:0};
 const enc=o=>JSON.stringify(o),dec=d=>typeof d=='string'?JSON.parse(d):d,PFX='langu-v1-',DAY_MS=1000;// 1× = 1 dia por segundo
@@ -1840,7 +1845,7 @@ function hostLobby(){const v=$('#hSize')?.value,nv=$('#hN')?.value,tv=$('#hType'
 function hostRoom(tries=0){if(noPeer())return;
  NET.code=Array.from({length:4},()=>'ABCDEFGHJKLMNPRSTUVWXYZ'[Math.random()*23|0]).join('');
  NET.mode='host';NET.lobby=[mySetup()];mmsg('Criando sala...');$('#mpChoose').hidden=true;
- const p=NET.peer=new Peer(PFX+NET.code);
+ const p=NET.peer=new Peer(PFX+NET.code,iceCfg());
  p.on('open',()=>{mmsg('');$('#lobby').hidden=false;hostLobby()});
  p.on('error',e=>{if(e.type=='unavailable-id'&&tries<5){p.destroy();hostRoom(tries+1)}else mmsg('Erro de rede: '+e.type)});
  p.on('connection',conn=>{conn.on('data',d=>{d=dec(d);
@@ -1858,7 +1863,7 @@ function hostRoom(tries=0){if(noPeer())return;
   conn.on('close',()=>{if(conn.kid!=null&&G){const k=G.K[conn.kid];if(k.ai&&k.dc)return;hostSys(k.id,{ai:true,dc:1},`🔌 ${k.name} desconectou; um bot cuida do reino até ele voltar (entrar de novo com o código ${NET.code} e o mesmo nome).`)}
    else{const i=NET.conns.indexOf(conn);if(i>=0){NET.conns.splice(i,1);NET.lobby.splice(i+1,1);if(!NET.started){hostLobby();NET.conns.forEach(c=>c.send(enc({t:'lobby',l:pub()})))}}}})})}
 function joinRoom(){if(noPeer())return;const code=$('#mCode').value.trim().toUpperCase();if(!/^[A-Z]{4}$/.test(code))return mmsg('Digite o código de 4 letras.');
- NET.mode='client';NET.code=code;mmsg('Conectando...');$('#mpChoose').hidden=true;const p=NET.peer=new Peer();
+ NET.mode='client';NET.code=code;mmsg('Conectando...');$('#mpChoose').hidden=true;const p=NET.peer=new Peer(undefined,iceCfg());
  p.on('error',e=>{mmsg(e.type=='peer-unavailable'?'Sala não encontrada. Confira o código.':'Erro de rede: '+e.type);if(!NET.started){$('#mpChoose').hidden=false;NET.mode='solo'}});
  const link=()=>{const c=NET.host=p.connect(PFX+code,{reliable:true});c._t=performance.now();c.on('error',()=>c._dead=1);
   c.on('open',()=>{c.send(enc({t:'join',...mySetup(),name:NET.started&&myK()?myK().name:mySetup().name}));if(!NET.started)mmsg('Conectado! Aguardando o anfitrião iniciar...')});
