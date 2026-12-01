@@ -1755,8 +1755,8 @@ function initUI(){
  const ms=v=>{mini.hidden=!v;document.body.classList.toggle('minion',v)};$('#zmap').onclick=()=>ms(mini.hidden);ms(innerWidth>=760);
  $('#zin').onclick=()=>zoomAt(innerWidth/2,innerHeight/2,cam.z*1.3);$('#zout').onclick=()=>zoomAt(innerWidth/2,innerHeight/2,cam.z/1.3)}
 
-/* TURN próprio: preencha host/user/pass depois de montar o servidor (ver TURN_PROPRIO.md). Vazio = só STUN. */
-const TURN={host:'',user:'',pass:''};
+/* TURN (ExpressTURN) para quem está atrás de CGNAT/NAT restritivo. host vazio = só STUN. */
+const TURN={host:'free.expressturn.com',user:'000000002111575610',pass:'JlpVh1kD9iukiCxVrgLzDg0ZCCg='};
 function iceCfg(){const s=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.nextcloud.com:443'}];
  if(TURN.host)s.push({urls:[`stun:${TURN.host}:3478`,`turn:${TURN.host}:3478?transport=udp`,`turn:${TURN.host}:3478?transport=tcp`],username:TURN.user,credential:TURN.pass});
  return{config:{iceServers:s,iceCandidatePoolSize:2}}}
