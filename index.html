@@ -1018,14 +1018,14 @@ function aiKing(k){if(!k.king){const t=Object.keys(KINGS);k.king=t[Math.random()
 // ===== PARTE 3f: OVNI e reino alienígena (v0.50) =====
 // Opção da partida (G.ufoOn). A cada 200 dias, 45% de chance de surgir um OVNI na borda do mapa. Ele fica 30 dias:
 // 'vagar' (60%) anda sem rumo; 'ataque' (40%) voa até uma cidade, paira 3 dias e a destrói por completo, depois vai embora.
-// Exércitos a até 2,5 casas podem derrubá-lo (atiradores e cerco acertam mais). Ele ainda plana 5–10 dias (2 casas por dia) e explode no chão.
+// Exércitos a até 2,5 casas podem derrubá-lo (atiradores e cerco acertam mais). Ele ainda plana 8–15 dias (2,5 casas por dia) e explode no chão.
 // Sobrevivem 0–4 aliens; com 3 ou mais, em terra firme e fora do reino que o derrubou, fundam a Colônia Alienígena:
 // não comercia nem negocia, tem tropas próprias (rq 'alien'). Quem eliminar a colônia ganha a tecnologia Cristal laser (Mago).
 const UFOSP=1.2,UFOR=2.5,MAGOMAX=10;
 function ufoTick(){if(!G.ufoOn)return;if(!G.ufo)G.ufo=[];if(!G.ufx)G.ufx=[];
  if(G.day%200==100&&G.day>=300&&!G.ufo.length&&Math.random()<.45)ufoSpawn();
  for(const u of G.ufo){
-  if(u.st=='cai'){ufoStep(u,u.fx,u.fy,2);if(--u.fl<=0)ufoCrash(u);continue}
+  if(u.st=='cai'){ufoStep(u,u.fx,u.fy,2.5);if(--u.fl<=0)ufoCrash(u);continue}
   if(u.st=='paira'){if(--u.h<=0){const c=G.C.find(c=>c.id==u.tc);if(c)razeCity(c);ufoLeave(u)}}
   else{const d=Math.hypot(u.tx-u.x,u.ty-u.y);
    if(d<.8){if(u.m=='ataque'){const c=G.C.find(c=>c.id==u.tc);if(c&&Math.hypot(c.x-u.x,c.y-u.y)<1.2){u.st='paira';u.h=3;
@@ -1047,7 +1047,7 @@ function ufoLeave(u){u.st='voo';u.m='sair';const d=[[u.x,0,-1],[G.W-1-u.x,0,1],[
  if(d[1]==0){u.tx=d[2]<0?0:G.W-1;u.ty=u.y}else{u.tx=u.x;u.ty=d[2]<0?0:G.H-1}}
 // chance diária de cada exército acertar: atiradores e cerco 0,4% por ponto de força, corpo a corpo 0,1%; máx. 35% por exército
 function ufoShoot(u){if(u.st=='cai')return;for(const a of G.A){if(isCiv(a)||onWater(a)||G.K[a.k].alien||Math.hypot(a.x-u.x,a.y-u.y)>UFOR)continue;const i=a.y*G.W+a.x,r=str(a,i,1),m=str(a,i)-r;
-  if(Math.random()<Math.min(.35,r*.004+m*.001)){u.st='cai';u.sk=a.k;u.fl=5+Math.random()*6|0;u.fx=u.dx||1;u.fy=u.dy||0;
+  if(Math.random()<Math.min(.35,r*.004+m*.001)){u.st='cai';u.sk=a.k;u.fl=8+Math.random()*8|0;u.fx=u.dx||1;u.fy=u.dy||0;
    log(`🛸 ${G.K[a.k].name} acertou o OVNI! Ele está caindo`);for(const k of G.K)if(!k.ai&&k.alive)msg(k.id,`🛸 ${G.K[a.k].name} acertou o OVNI! Ele está caindo`);return}}}
 function ufoCrash(u){u.dn=1;const x=Math.round(u.x),y=Math.round(u.y),i=y*G.W+x,tt=TER[MAP.t[i]];G.ufx.push({x,y,d:G.day});
  for(const a of G.A)if(Math.hypot(a.x-x,a.y-y)<=1.5)for(const k in a.u){a.u[k]*=.85;if(a.u[k]<.3)delete a.u[k]}G.A=G.A.filter(a=>Object.keys(a.u).length);
