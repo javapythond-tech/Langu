@@ -565,7 +565,7 @@ const onWater=a=>TER[MAP.t[a.y*G.W+a.x]].wa==1;
 // ---- economia diária ----
 function econ(k){
  const st=k.st,Tt=k.tech,cs=citiesOf(k.id);
- const vm=k.sus!=null?.75:1,mf=(Tt.rotacao?1.08:1)*vm,mr=(Tt.ferramentas?1.06:1)*vm,mg=(Tt.cunhagem?1.05:1)*vm;// vassalo produz 25% menos
+ const vm=(k.sus!=null?.75:1)*KT(k).pr,mf=(Tt.rotacao?1.08:1)*vm,mr=(Tt.ferramentas?1.06:1)*vm,mg=(Tt.cunhagem?1.05:1)*vm;// vassalo produz 25% menos
  let part=0;for(const o of G.K)if(canTrade(k.id,o.id))part++;
  const tr=(1+.2*part)*(Tt.estradas?1.05:1);k.pop=0;
  for(const c of cs){
@@ -585,7 +585,7 @@ function econ(k){
   st.madeira-=c.pop*.004;L(k,'madeira','Lenha da população',-c.pop*.004);
   if(c.tq&&c.tq.length&&--c.tq[0].l<=0)trainDone(k,c,c.tq.shift());
   if(c.rs)reserveTick(k,c);
-  if(c.q.length&&--c.q[0].l<=0){const q=c.q.shift();c.b[q.b]=(c.b[q.b]||0)+1;if(rad(c)!=c.lr){c.lr=rad(c);G.terr=1}if(!k.ai&&!q.auto)msg(k.id,`${c.n}: ${BLD[q.b].n} concluído`)}}
+  if(c.q.length&&(c.q[0].l-=KT(k).bd)<=0){const q=c.q.shift();c.b[q.b]=(c.b[q.b]||0)+1;if(rad(c)!=c.lr){c.lr=rad(c);G.terr=1}if(!k.ai&&!q.auto)msg(k.id,`${c.n}: ${BLD[q.b].n} concluído`)}}
  for(const a of G.A)if(a.k==k.id)for(const u in a.u){const g=a.u[u]*UN[u].up,f=UN[u].civ?0:a.u[u]*.05;st.ouro-=g;st.comida-=f;L(k,'ouro','Manutenção do exército',-g);L(k,'comida','Exército',-f)}
  k.starve=st.comida<0;if(k.starve)st.comida=0;k.cold=st.madeira<0;if(k.cold)st.madeira=0;
  k.var=['comida','madeira','pedra','ferro'].filter(r=>st[r]>=tneed(k,r)).length;// fartura: quantos recursos básicos estão acima da necessidade
@@ -620,7 +620,7 @@ function trade(){for(const k of G.K){k.tr={};k.trv=0}
    const cu=q*p*tf;if(cu>0){d.st.ouro+=cu;s.st.ouro-=cu;L(d,'ouro','Alfândega (imposto de importação)',cu);L(s,'ouro','Impostos pagos a outros reinos',-cu);td.alf=(td.alf||0)+cu}/* quem vende paga o imposto ao importador */
    s.st[r]-=q;d.st[r]+=q;d.st.ouro-=q*p;s.st.ouro+=q*p;L(s,r,'Exportação',-q);L(d,r,'Importação',q);L(s,'ouro','Vendas a outros reinos',q*p);L(d,'ouro','Compras de outros reinos',-q*p);ts[r]=(ts[r]||0)-q;td[r]=(td[r]||0)+q;val+=q*p}
   // lucro dos mercadores: base pequena + 6% do valor negociado entre os dois (embargo e guerra cortam isso)
-  for(const[k,t]of[[a,ta],[b,tb]]){const g=(.15+.06*val+.1*mkts(k.id)+.4*(G.P||[]).filter(p=>p.k==k.id&&(p.h==a.id||p.h==b.id)).length)*(k.tech.estradas?1.05:1)*(k.tech.cunhagem?1.05:1);k.st.ouro+=g;t.ouro=g;k.trv+=val;L(k,'ouro','Comércio exterior',g)}}}
+  for(const[k,t]of[[a,ta],[b,tb]]){const g=(.15+.06*val+.1*mkts(k.id)+.4*(G.P||[]).filter(p=>p.k==k.id&&(p.h==a.id||p.h==b.id)).length)*(k.tech.estradas?1.05:1)*(k.tech.cunhagem?1.05:1)*KT(k).trd;k.st.ouro+=g;t.ouro=g;k.trv+=val;L(k,'ouro','Comércio exterior',g)}}}
 
 // ---- desenvolvimento autônomo (humanos: só fazenda, mina e comércio; bots: tudo) ----
 // jogador humano: fazenda, pedreira ou madeireira, sorteadas por igual (sem prioridade), só se houver gente desocupada
@@ -662,7 +662,7 @@ const RG3=u=>u=='arqueiro'||CLS[u]=='sie';/* v0.45: alcance 3 */
 function str(a,i,rangedOnly){let p=0;const t=MAP.t[i],F=FORM[a.fm]||FORM.linha,cl=new Set();
  for(const u in a.u){const U=UN[u],c=CLS[u];if(c!='civ')cl.add(c);if(rangedOnly&&!isR(u))continue;if(rangedOnly==3&&!RG3(u))continue;let v=a.u[u]*(U.a*.6+U.df*.4);
   if(u=='cavalaria'&&t==T.CA)v*=1.02;if(c=='rng'&&(t==T.FL||t==T.CL))v*=1.02;p+=v*(F.m[c]||1)*(F.m.all||1)}
- return p*(1+.07*Math.max(0,cl.size-1))}// armas combinadas: +7% por tipo extra
+ return p*(1+.07*Math.max(0,cl.size-1))*KT(G.K[a.k]).at}// armas combinadas: +7% por tipo extra
 // a arma sai do estoque ao treinar o soldado (e some quando ele morre); soldados com armadura que morrem levam a armadura junto
 // soldados com armadura têm +10% de vida; o equipamento morre junto com o soldado
 function hurt(a,d){let hp=0;for(const u in a.u)hp+=a.u[u]*UN[u].hp*(UN[u].eq?.armaduras?1.1:1);if(hp<=0)return;const fr=Math.min(.6,d/hp);
@@ -726,7 +726,7 @@ function roads(){for(const k of G.K){if(!k.alive||!k.tech.estradas)continue;cons
 // ---- comandos (jogador, bots e rede passam todos por aqui) ----
 function applyCmd(kid,c){const k=G.K[kid];if(!k||!k.alive||G.over)return;const st=k.st;
  if(G.phase=='place'){if(c.a=='place'&&!k.pos){const x=c.x|0,y=c.y|0,e=placeErr(kid,x,y);if(e)return msg(kid,e);k.pos=[x,y];log(`🚩 ${k.name} escolheu suas terras`);checkStart()}return}
- if(feudoCmd(kid,c))return;if(popCmd(kid,c))return;// vassalagem e entrepostos
+ if(kingCmd(kid,c))return;if(feudoCmd(kid,c))return;if(popCmd(kid,c))return;// vassalagem e entrepostos
  const city=G.C.find(x=>x.id==c.city&&x.k==kid),army=G.A.find(x=>x.id==c.army&&x.k==kid),n=Math.max(1,Math.min(500,c.n|0));
  switch(c.a){
  case'tax':k.tax=clamp(+c.v||0,0,.6);break;
@@ -745,7 +745,7 @@ function applyCmd(kid,c){const k=G.K[kid];if(!k||!k.alive||G.over)return;const s
  case'recruit':{const U=UN[c.u];if(!city||!U)return;if(U.rq&&!k.tech[U.rq])return msg(kid,'Tecnologia necessária');
   if(!U.civ&&!city.b.quartel)return msg(kid,'Precisa de um Quartel nesta cidade');if(!afford(st,U.c,n))return msg(kid,'Recursos insuficientes');
   if(city.pop-U.p*n<10)return msg(kid,'População insuficiente');if(!city.tq)city.tq=[];if(city.tq.length>=3)return msg(kid,'Fila de treino cheia (máx. 3)');
-  spend(k,U.c,n,'Recrutamento');city.pop-=U.p*n;const d=trainDays(c.u,n);city.tq.push({u:c.u,n,l:d,d});break}
+  spend(k,U.c,n,'Recrutamento');city.pop-=U.p*n;const d=Math.max(1,Math.round(trainDays(c.u,n)*KT(k).tr));city.tq.push({u:c.u,n,l:d,d});break}
  case'cancelT':{const q=city&&city.tq&&city.tq[c.i];if(!q)return;city.tq.splice(c.i,1);const U=UN[q.u];city.pop+=U.p*q.n;for(const r in U.c){st[r]+=U.c[r]*q.n*.5;L(k,r,'Recrutamento',U.c[r]*q.n*.5)}break}
  case'move':{if(!army)return;army.auto=0;army.rpn=0;army.rp=0;const p=astar(army.x,army.y,c.x|0,c.y|0,mc(kid));if(!p){const K=G.K[kid],hs=G.C.some(c=>c.k==kid&&c.b.estaleiro);return msg(kid,!K.tech.barcos||!hs?'Caminho impossível. Para cruzar a água: pesquise Barcos e construa um Estaleiro; as tropas embarcam pela costa da cidade do estaleiro.':'Caminho impossível: o destino precisa ter acesso por terra ou por uma costa sem montanha, e o barco sai da costa de uma cidade sua com Estaleiro.')}army.path=p;army.pr=0;army.goal=[c.x|0,c.y|0];break}
  case'stance':case'fmt':if(army&&FORM[c.f])army.fm=c.f;break;
@@ -783,7 +783,7 @@ function applyCmd(kid,c){const k=G.K[kid];if(!k||!k.alive||G.over)return;const s
   else if(G.rel[f.f][kid]==0){G.rel[f.f][kid]=G.rel[kid][f.f]=2;log(`🤝 ${A.name} e ${k.name} formaram uma aliança`)}break}}}
 
 // ---- expansão autônoma (estilo WorldBox): cidades cheias mandam colonos fundar vilas ----
-function autoExpand(k){if(!k.exp||k.sus!=null||k.starve||(k.inc.comida||0)<0||G.day-k.lastExp<(k.ai?300:240)||armiesOf(k.id).some(a=>a.auto))return;
+function autoExpand(k){if(!k.exp||k.sus!=null||k.starve||(k.inc.comida||0)<0||G.day-k.lastExp<(k.ai?300:240)*KT(k).ex||armiesOf(k.id).some(a=>a.auto))return;
  const cs=citiesOf(k.id);if(cs.length>=15)return;const c=cs.filter(c=>c.pop>=60&&c.pop>=c.hous*.85).sort((a,b)=>b.pop-a.pop)[0];if(!c)return;
  const s=findSite(k.id);if(!s)return;const p=astar(c.x,c.y,s[0],s[1],mc(k.id));if(!p)return;
  c.pop-=8;const fc=Math.min(30,k.st.comida);k.st.comida-=fc;L(k,'comida','Colonos',-fc);k.lastExp=G.day;const a=newArmy(k.id,c.x,c.y,{colono:1});a.auto=1;a.tg=s;a.path=p;
@@ -802,11 +802,12 @@ function findSite(id){const cs=citiesOf(id);let best=null,bs=-1e9;
  return best}
 /* v0.47: bots mais lentos — intervalo entre obras por cidade e fator do tamanho do exército desejado */
 const BOTB=8,BOTA=.7;
-function aiTurn(k){const id=k.id,st=k.st,cs=citiesOf(id);if(!cs.length)return;k.auto=1;if(k.imp==null||G.day%120==k.id)k.imp=[.05,.1,.15,.2][Math.random()*4|0];k.ex=k.ex||{};for(const o of G.K)if(o.id!=id&&G.rel[id][o.id]==2)k.ex[o.id]=1;
+function aiTurn(k){const id=k.id,st=k.st,cs=citiesOf(id);if(!cs.length)return;aiKing(k);k.auto=1;if(k.imp==null||G.day%120==k.id)k.imp=[.05,.1,.15,.2][Math.random()*4|0];k.ex=k.ex||{};for(const o of G.K)if(o.id!=id&&G.rel[id][o.id]==2)k.ex[o.id]=1;
  if(!k.res){const o=Object.keys(TECH).filter(t=>canRes(k,t)&&afford(st,TECH[t].c)&&st.ouro-(TECH[t].c.ouro||0)>40);if(o.length)applyCmd(id,{a:'research',t:o[Math.random()*o.length|0]})}
  const pw=power(id);
  for(const f of G.offers.filter(f=>f.t==id)){let ok;
   if(f.ty=='paz'){const w=G.day-(G.wd[rk(id,f.f)]||0);ok=w>30&&(pw<power(f.f)*.9||w>200&&Math.random()<.5)}else if(f.ty=='pna')ok=pw<power(f.f)*1.2||Math.random()<.5;else if(f.ty=='vas')ok=pw<power(f.f)*.3&&cs.length<=Math.max(2,citiesOf(f.f).length/3)&&(atWar(id,f.f)||Math.random()<.3);else ok=Math.random()<.4;
+  if(f.ty!='vas'){const dp=KT(G.K[f.f]).dip;if(dp>0&&!ok&&Math.random()<dp)ok=true;else if(dp<0&&ok&&Math.random()<-dp)ok=false}/* rei diplomático/hostil */
   applyCmd(id,{a:'reply',id:f.id,ok})}
  for(const o of G.K)if(o.id!=id){if(G.emb[o.id][id]&&!G.emb[id][o.id])applyCmd(id,{a:'embargo',to:o.id,v:1});
   else if(!G.emb[o.id][id]&&G.emb[id][o.id]&&!(k.rv&&G.day-(k.rv[o.id]||-999)<150)&&Math.random()<.15)applyCmd(id,{a:'embargo',to:o.id,v:0});
@@ -985,6 +986,25 @@ function torHit(c){const k=G.K[c.k],L=[];for(const b in c.b)for(let i=0;i<c.b[b]
  const txt=Object.entries(lost).map(([b,q])=>`${q} ${BLD[b].n}`).join(', ');
  log(`🌪 Um tornado atingiu ${c.n} (${k.name}): ${n} construções destruídas`);
  for(const o of G.K)if(!o.ai&&o.alive)msg(o.id,o.id==k.id?`🌪 Um tornado atingiu ${c.n}: perdeu ${txt||'nada'} e ${Math.round(dead)} moradores`:`🌪 Tornado devastou ${c.n} (${k.name}): ${n} construções no chão`)}
+
+// ===== PARTE 3e: REI (característica do governante) =====
+// k.king = tipo; k.kd = dia da última escolha. Troca só a cada KCD dias (a primeira escolha é livre).
+// pr produção · bd velocidade de obra · tr tempo de treino · at força do exército · trd lucro de comércio · dip aceitação dos bots · ex intervalo da expansão
+const KCD=720;
+const KINGS={
+ diplomatico:{n:'Diplomático',i:'🤝',pr:1,bd:1,tr:1,at:.95,trd:1.05,dip:.2,ex:1,d:'Bots aceitam mais propostas (+20%) · comércio +5% · exército −5%'},
+ hostil:{n:'Hostil',i:'⚔',pr:1,bd:1,tr:.9,at:1.1,trd:.9,dip:-.2,ex:1,d:'Exército +10% · treino 10% mais rápido · bots aceitam menos propostas (−20%) · comércio −10%'},
+ expansionista:{n:'Expansionista',i:'🏘',pr:.95,bd:1.1,tr:1,at:1,trd:1,dip:0,ex:.85,d:'Obras 10% mais rápidas · colonos automáticos 15% mais cedo · produção −5%'},
+ pacifista:{n:'Pacifista',i:'🕊',pr:1.08,bd:1,tr:1.15,at:.9,trd:1,dip:.1,ex:1,d:'Produção +8% · bots aceitam mais propostas (+10%) · exército −10% · treino 15% mais lento'},
+ mercador:{n:'Mercador',i:'💰',pr:1,bd:.95,tr:1,at:.95,trd:1.2,dip:0,ex:1,d:'Comércio +20% · obras 5% mais lentas · exército −5%'}};
+const K0={pr:1,bd:1,tr:1,at:1,trd:1,dip:0,ex:1};
+const KT=k=>(k&&KINGS[k.king])||K0;
+const kingLeft=k=>k.king?Math.max(0,(k.kd||0)+KCD-G.day):0;
+function kingCmd(kid,c){if(c.a!='king')return false;const k=G.K[kid];if(!KINGS[c.t]||c.t==k.king)return true;
+ const l=kingLeft(k);if(l>0){msg(kid,`O rei só pode mudar de característica daqui a ${l} dias`);return true}
+ k.king=c.t;k.kd=G.day;log(`👑 O rei de ${k.name} agora é ${KINGS[c.t].n.toLowerCase()}`);return true}
+// bots: escolhem um rei ao acaso na primeira vez
+function aiKing(k){if(!k.king){const t=Object.keys(KINGS);k.king=t[Math.random()*t.length|0];k.kd=G.day}}
 
 // ===== PARTE 4: RENDERIZAÇÃO E ENTRADA =====
 const TS=16;let CV,CX,terrC,ownC,roadC;const cam={x:0,y:0,z:2},RS={ov:-1,rv:-1},SC={};
@@ -1524,8 +1544,9 @@ function stockTab(c){const k=myK(),me=NET.me,n=troops(me),e=c.emp||{},T=k.tech,v
 const flows=t=>{if(!t)return'';const i=[],o=[];for(const r of TRES)if(t[r]>.005)i.push(RI[r]+t[r].toFixed(1));else if(t[r]<-.005)o.push(RI[r]+(-t[r]).toFixed(1));
  return`<small>${i.length?'Recebe '+i.join(' '):''}${i.length&&o.length?' · ':''}${o.length?'Envia '+o.join(' '):''}${i.length||o.length?' · ':''}🪙+${(t.ouro||0).toFixed(1)}/dia</small>`};
 const P={};
-P.reino=()=>{const k=myK(),cs=citiesOf(k.id);
- return`<h3>${k.name}</h3><p>${flagImg(k.flag,28)} Capital: <b>${(cs.find(c=>c.cap)||{}).n||'—'}</b> · 🏘 ${cs.length} cidades · 👥 ${fm(k.pop)} · 🛡 ${fm(power(k.id))}</p>
+P.reino=()=>{const k=myK(),cs=citiesOf(k.id),rt=UI.rt||'geral',tabs=`<div class=subtabs>${[['geral',icon('icones/aba_reino_24x24',16)+' Geral'],['rei',icon('icones/coroa_16x16',16)+' Rei']].map(([t,l])=>`<button class="${rt==t?'on':''}" data-act="rt:${t}">${l}</button>`).join('')}</div>`;
+ if(rt=='rei')return`<h3>${k.name}</h3>`+tabs+reiSec(k);
+ return`<h3>${k.name}</h3>${tabs}<p>${flagImg(k.flag,28)} Capital: <b>${(cs.find(c=>c.cap)||{}).n||'—'}</b> · 🏘 ${cs.length} cidades · 👥 ${fm(k.pop)} · 🛡 ${fm(power(k.id))}</p>
  <h4>Recursos</h4><table>${RES.map(r=>`<tr><td>${RI[r]} ${r[0].toUpperCase()+r.slice(1)}</td><td><b>${fm(k.st[r])}</b></td><td class=${k.inc[r]>=0?'up':'dn'}>${k.inc[r]>=0?'+':''}${fm(k.inc[r]||0)}/dia</td></tr>`).join('')}</table>
  ${k.starve?'<p class=warn>'+icon('icones/fome_16x16')+' Fome! A população está diminuindo. Construa fazendas ou retome o comércio.</p>':''}${k.broke?'<p class=warn>⚠ Sem ouro! As tropas estão desertando.</p>':''}${popBox(k)}
  ${k.sus!=null?`<p class=warn>👑 Vassalo de <b>${G.K[k.sus].name}</b>: produção −25%, até ${vasArmy(k)} soldados, sem diplomacia nem novas cidades.</p>`:''}
@@ -1609,7 +1630,7 @@ P.eco=()=>{const k=myK(),eb=k.eb||{};let h=`<h3>Economia</h3><small>Média por d
  return h};
 P.cidades=()=>`<h3>Cidades</h3>`+vassalsOf(NET.me).map(v=>`<div class=card>${flagImg(v.flag)} <b>${v.name}</b> <small>vassalo (antes ${v.on||v.name})</small><br><small>${citiesOf(v.id).map(c=>`${c.cap?'★ ':''}${c.n} (${Math.floor(c.pop)})`).join(' · ')}</small></div>`).join('')+citiesOf(NET.me).map(c=>`<div class=card>${NV(`${c.cap?'★ ':''}${c.n}`,'cidade',c.id,'lnk')}
  👥${Math.floor(c.pop)}/${Math.floor(c.hous)} 🛡${Math.floor(c.def)}${c.sg?' <span class=dn>SOB CERCO</span>':''}${c.pop>=c.hous-.5?' <span class=dn>🏠 moradia cheia</span>':''}${c.idle>3?` <small>· ${Math.floor(c.idle)} ociosos</small>`:''}
- <br><small>${c.q.length?'🔨 '+c.q.map(q=>BLD[q.b].n+' ('+q.l+'d)').join(', '):'sem construção'}</small><br><button class=sm data-act="cgo:${c.id}:construir">🔨 Construir</button><button class=sm data-act="cgo:${c.id}:treinar">⚔ Treinar</button></div>`).join('');
+ <br><small>${c.q.length?'🔨 '+c.q.map(q=>BLD[q.b].n+' ('+Math.ceil(q.l)+'d)').join(', '):'sem construção'}</small><br><button class=sm data-act="cgo:${c.id}:construir">🔨 Construir</button><button class=sm data-act="cgo:${c.id}:treinar">⚔ Treinar</button></div>`).join('');
 function armiesHere(c){const L=armiesAt(c.x,c.y).filter(a=>a.k==NET.me);return`<h4>Tropas nesta cidade</h4>`+(L.length?L.map(a=>`<div class=card>${NV(`Exército ${a.id}`,'exercito',a.id,'lnk')} <br><small>${unitsStr(a.u)}</small></div>`).join(''):'<p><small>Nenhuma.</small></p>')}
 function attackSec(c){const me=NET.me,o=G.K[c.k],war=atWar(me,c.k),ally=G.rel[me][c.k]==2,L=armiesOf(me).filter(a=>!isCiv(a));
  let h=`<h4>⚔ Atacar ${c.n}</h4><p><small>Em guerra, leve um exército até a cidade, vença os defensores e fique até 100%. Catapultas e canhões aceleram.<b>guerra</b> com o dono; 2) levar um exército até <b>em cima</b> da cidade; 3) derrotar os exércitos que a defendem; 4) manter o exército lá até a barra chegar a 100%. Catapultas e canhões aceleram muito o cerco.</small></p>
@@ -1642,7 +1663,7 @@ P.cidade=()=>{const c=G.C.find(x=>x.id==UI.city);if(!c)return'Cidade não existe
   <td style="white-space:nowrap">${BLD[b].j?`<button class=sm data-act="wl:${c.id}:${b}:${Math.max(0,(lim==null?mx:Math.min(lim,mx))-st)}">−</button><button class=sm data-act="wl:${c.id}:${b}:${(lim==null?mx:lim)+st>=mx?-1:(lim==null?mx:lim)+st}">+</button>`:''}
   <button class="sm${UI.dm==c.id+b?' on':''}" data-act="dm:${c.id}:${b}">${UI.dm==c.id+b?'Confirmar?':'🗑'}</button></td></tr>`}).join('')+'</table>';
  }
- if(c.q.length)h+=`<h4>Em construção</h4>`+c.q.map((q,i)=>`<div class=row>${i?'⏳':'🔨'} ${BLD[q.b].n} · ${q.l} dias ${q.auto?'<small>(auto)</small>':''} ${BT('✕',{a:'cancel',city:c.id,i},0,'sm')}</div>`).join('');
+ if(c.q.length)h+=`<h4>Em construção</h4>`+c.q.map((q,i)=>`<div class=row>${i?'⏳':'🔨'} ${BLD[q.b].n} · ${Math.ceil(q.l)} dias ${q.auto?'<small>(auto)</small>':''} ${BT('✕',{a:'cancel',city:c.id,i},0,'sm')}</div>`).join('');
  if(ct=='geral')return h+terr()+`<h4>Nome</h4><div class=row><input id=cren value="${c.n}" maxlength=18 style="width:150px"><button data-act="ren:${c.id}">✎ Renomear</button></div>`;
  h+=`<h4>Construir</h4><div class=grid>`+Object.entries(BLD).map(([b,B])=>{const ok=!B.rq||B.rq(c);
   return`<div class=card>${icon(`icones/ed_${b=='mercado'?'comercio':b}_24x24`,24,b=='quartel'?k.col:0)} <b>${B.n}</b><br><small>${B.t}<br>${costStr(B.c)} · ${B.d}d</small><br>${ok?BT('Construir',{a:'build',city:c.id,b},!afford(st,B.c)||c.q.length>=3,'sm'):'<small class=dn>Terreno não permite</small>'}</div>`}).join('')+'</div>';
@@ -1757,6 +1778,7 @@ function initUI(){
    else if(t==UI.tab&&!a)closePanel();else openTab(t,a?+a:null)}
   else if(d.act){const[t,a]=d.act.split(':');
    if(t=='ct'){UI.ct=a;renderPanel(1)}
+   else if(t=='rt'){UI.rt=a;renderPanel(1)}
    else if(t=='mt'){UI.mt=a;UI.pk=null;renderPanel(1)}
    else if(t=='cgo'){const[,id,sub]=d.act.split(':');UI.ct=sub=='atacar'?'geral':sub;openTab('cidade',+id)}
    else if(t=='desel'){UI.army=null;UI.sel=null;renderInfo()}
@@ -1772,6 +1794,12 @@ function initUI(){
    mini.setPointerCapture(e.pointerId);mini.onpointermove=go;mini.onpointerup=()=>mini.onpointermove=null});
  const ms=v=>{mini.hidden=!v;document.body.classList.toggle('minion',v)};$('#zmap').onclick=()=>ms(mini.hidden);ms(innerWidth>=760);
  $('#zin').onclick=()=>zoomAt(innerWidth/2,innerHeight/2,cam.z*1.3);$('#zout').onclick=()=>zoomAt(innerWidth/2,innerHeight/2,cam.z/1.3)}
+
+// aba Rei: característica do governante (troca a cada 2 anos)
+function reiSec(k){const cur=KINGS[k.king],l=kingLeft(k);
+ return`<h4>${icon('icones/coroa_16x16',16)} Característica do rei</h4><p>${cur?`Atual: <b>${cur.i} ${cur.n}</b>`:'Nenhuma escolhida.'}${l>0?` <small>· pode mudar em ${l} dias</small>`:cur?' <small>· pode mudar agora</small>':''}</p>`+
+ Object.entries(KINGS).map(([t,K])=>`<div class=card><b>${K.i} ${K.n}</b>${k.king==t?' <small class=up>(atual)</small>':''}<br><small>${K.d}</small><br>${k.king==t?'':BT('Escolher',{a:'king',t},l>0,'sm')}</div>`).join('')+
+ `<p><small>Depois de escolher, só dá para trocar após 2 anos.</small></p>`}
 
 /* TURN (ExpressTURN) para quem está atrás de CGNAT/NAT restritivo. host vazio = só STUN. */
 const TURN=(()=>{const k='langu-medieval',d=x=>[...atob(x)].map((c,i)=>String.fromCharCode(c.charCodeAt(0)^k.charCodeAt(i%k.length))).join('');
