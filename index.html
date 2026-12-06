@@ -906,7 +906,7 @@ function popTick(k,c){const Tt=k.tech,hl=homeless(c),gm=(1-Math.min(.6,(k.em||0)
  else c.pop+=c.pop*.0003*gm;// casas cheias: uma pequena parte nasce sem teto
  if(hl>0)c.pop-=hl*.004;// sem-teto morrem ou vão embora aos poucos
  // criminalidade 0–100: sobe com sem-teto e imigrantes recentes, fome e falência; Quartel ajuda a conter
- c.im=(c.im||0)*.995;const p=Math.max(1,c.pop),tg=clamp(100*homeless(c)/p*1.6+Math.min(25,100*c.im/p)+(k.starve?15:0)+(k.broke?10:0)-(c.b.quartel?8:0),0,100);
+ c.im=(c.im||0)*.995;const p=Math.max(1,c.pop),tg=clamp(100*(homeless(c)/p*1.6+c.im/p)+(k.starve?15:0)+(k.broke?10:0)-(c.b.quartel?8:0),0,100);
  const o=c.cr||0;c.cr=o+(tg-o)*.01;
  if(c.cr>.5){const d=c.pop*c.cr*.000015;c.pop-=d;k.crd=(k.crd||0)+d}// mortes por crime
  if(!k.ai&&o<40&&c.cr>=40)msg(k.id,`${c.n}: a criminalidade passou de 40% e está matando gente e travando a produção`);
@@ -926,11 +926,8 @@ function migrate(){if(G.day%5)return;if(!G.fb)G.fb=G.K.map(()=>Array(G.K.length)
   k.em=(k.em||0)*.85+out/Math.max(30,k.pop)*.15}}
 function movePeople(k,o,n){const fc=citiesOf(k.id).sort((a,b)=>homeless(b)-homeless(a)||b.pop-a.pop),tc=citiesOf(o.id);if(!fc.length||!tc.length)return 0;
  let left=n;for(const c of fc){const t=Math.min(left,Math.max(0,c.pop-10)*.05+homeless(c));if(t<=0)continue;c.pop-=t;left-=t;if(left<=.01)break}
- const m=n-Math.max(0,left);if(m<=0)return 0;/* só entra gente se houver casa livre: o excedente não sai da origem */
- let rest=m;const free=tc.map(c=>[c,Math.max(0,c.hous-c.pop)]).sort((a,b)=>b[1]-a[1]);let put=0;
- for(const[c,f]of free){const t=Math.min(rest,f);if(t<=0)break;c.pop+=t;c.im=(c.im||0)+t;put+=t;rest-=t;if(rest<=.01)break}
- if(rest>.01){const back=citiesOf(k.id).sort((a,b)=>b.pop-a.pop)[0];back.pop+=rest}/* devolve quem não coube */
- return put}
+ const m=n-Math.max(0,left);if(m<=0)return 0;const d=tc.sort((a,b)=>(b.hous-b.pop)-(a.hous-a.pop)||b.pop-a.pop)[0];// vão para a cidade com mais casas livres (se não houver, viram sem-teto)
+ d.pop+=m;d.im=(d.im||0)+m;return m}
 // fechar a fronteira: G.fb[eu][outro]=1 impede a entrada de imigrantes vindos do outro reino
 function popCmd(kid,c){if(c.a!='fronteira')return false;const k=G.K[kid],o=c.to;if(o==kid||!G.K[o])return true;if(!G.fb)G.fb=G.K.map(()=>Array(G.K.length).fill(0));
  const v=c.v?1:0;if(G.fb[kid][o]!=v){G.fb[kid][o]=v;log(v?`🚧 ${k.name} fechou a fronteira para imigrantes de ${G.K[o].name}`:`🛂 ${k.name} reabriu a fronteira para ${G.K[o].name}`)}return true}
