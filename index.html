@@ -624,8 +624,18 @@ function trade(){for(const k of G.K){k.tr={};k.trv=0}
 
 // ---- desenvolvimento autônomo (humanos: só fazenda, mina e comércio; bots: tudo) ----
 // jogador humano: fazenda, pedreira ou madeireira, sorteadas por igual (sem prioridade), só se houver gente desocupada
-function chooseBuildHuman(k,c){let tot=c.q.length;for(const x in c.b)if(x!='casa')tot+=c.b[x];
- if(c.idle<=3||tot>=3+c.pop/10)return null;const o=['fazenda','pedreira','madeireira'].filter(b=>afford(k.st,BLD[b].c));return o.length?o[Math.random()*o.length|0]:null}
+function chooseBuildHuman(k,c){const b=c.b,st=k.st,fi=k.inc.comida||0;let tot=c.q.length;for(const x in b)if(x!='casa')tot+=b[x];
+ /* v0.46: lista do jogador com pesos (sorteio ponderado); casa e muralha não dependem de desocupados */
+ const o=[];
+ if(c.pop>=c.hous*.85&&fi>0)o.push(['casa',c.pop>=c.hous-.5?8:4]);
+ if((b.muralha||0)<3&&c.pop>50)o.push(['muralha',(G.K.some(o=>o.alive&&o.id!=k.id&&atWar(k.id,o.id))?3:.6)/(1+(b.muralha||0))]);
+ if(c.idle>3&&tot<3+c.pop/10){
+  o.push(['fazenda',fi<1?5:fi<4?2:.6]);
+  o.push(['madeireira',st.madeira<150?2:st.madeira<600?.7:.2]);
+  o.push(['pedreira',st.pedra<120?1.6:st.pedra<500?.6:.2]);
+  if(c.fx.i>.05&&(b.mina||0)<1+c.pop/40)o.push(['mina',(st.ferro<80?2.5:st.ferro<400?.6:.1)*Math.max(.4,c.fx.i)])}
+ const ok=o.filter(([x])=>{const cc=BLD[x].c;return afford(st,cc)&&st.ouro-(cc.ouro||0)>=20});
+ let w=ok.reduce((t,[,v])=>t+v,0);if(!w)return null;let r=Math.random()*w;for(const[x,v]of ok)if((r-=v)<=0)return x;return ok[ok.length-1][0]}
 const cs0=k=>citiesOf(k.id);
 function chooseBuild(k,c){if(!k.ai)return chooseBuildHuman(k,c);
  const p=k.pol,st=k.st,b=c.b,o=[],fi=k.inc.comida||0,all=k.ai;
@@ -825,8 +835,8 @@ function aiTurn(k){const id=k.id,st=k.st,cs=citiesOf(id);if(!cs.length)return;k.
 function tick(){if(G.over||G.phase!='play')return;G.day++;const b0=G.K.map(k=>({...k.st}));
  for(const k of G.K)if(k.alive)econ(k);
  feudoTick();trade();migrate();aiBorders();for(const k of G.K)for(const r of RES)k.inc[r]=k.st[r]-b0[k.id][r];
- if(G.day%3==0)for(const k of G.K)if(k.alive&&k.auto)for(const c of citiesOf(k.id))if(!c.q.length&&(k.ai||G.day-(c.ab||-99)>=30)){c.ab=G.day;// jogadores: no máximo 1 obra automática a cada 30 dias por cidade
-  const b=chooseBuild(k,c);if(b&&k.ai&&!(b=='fazenda'&&(k.inc.comida||0)<0)&&k.st.madeira-(BLD[b].c.madeira||0)<(k._upk??=citiesOf(k.id).reduce((t,x)=>t+upkeepNeed(x).madeira,0))*.6)continue;/* bot guarda madeira para a manutenção */if(b){spend(k,BLD[b].c,1,'Construções');c.q.push({b,l:BLD[b].d,auto:1})}}
+ if(G.day%3==0)for(const k of G.K)if(k.alive&&k.auto)for(const c of citiesOf(k.id))if(!c.q.length&&(k.ai||G.day-(c.ab||-99)>=18)){// jogadores: no máximo 1 obra automática a cada 18 dias por cidade (v0.46)
+  const b=chooseBuild(k,c);if(b)c.ab=G.day;if(b&&!(b=='fazenda'&&(k.inc.comida||0)<0)&&k.st.madeira-(BLD[b].c.madeira||0)<(k._upk??=citiesOf(k.id).reduce((t,x)=>t+upkeepNeed(x).madeira,0))*.6)continue;/* bot guarda madeira para a manutenção */if(b){spend(k,BLD[b].c,1,'Construções');c.q.push({b,l:BLD[b].d,auto:1})}}
  for(const k of G.K)if(k.alive&&G.day%10==k.id%10)autoExpand(k);
  settlers();armyStep();sieges();torTick();
  {const t0=performance.now();for(const k of G.K)if(k.alive&&k.ai&&(G.day+k.id)%4==0)aiTurn(k);PERF.ai+=performance.now()-t0}
