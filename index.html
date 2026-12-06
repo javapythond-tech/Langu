@@ -688,9 +688,11 @@ function str(a,i,rangedOnly){let p=0;const t=MAP.t[i],F=FORM[a.fm]||FORM.linha,c
 // soldados com armadura têm +10% de vida; o equipamento morre junto com o soldado
 function hurt(a,d){let hp=0;for(const u in a.u)hp+=a.u[u]*UN[u].hp*(UN[u].eq?.armaduras?1.1:1);if(hp<=0)return;const fr=Math.min(.6,d/hp);
  for(const u in a.u){a.u[u]*=1-fr;if(a.u[u]<.3)delete a.u[u]}}
+/* v0.53: neve no próprio território = 20% menos dano (tropas) e 20% menos dano de cerco (cidades) */
+const snowDef=(a,i=a.y*G.W+a.x)=>MAP.sn&&MAP.sn[i]&&OWN[i]==a.k?.8:1;
 function battle(a,b){const ia=a.y*G.W+a.x,ib=b.y*G.W+b.x,r=()=>.85+Math.random()*.3,bon=(x,i)=>OWN[i]==x.k?1+TER[MAP.t[i]].df:1;
  const sa=str(a,ia)*bon(a,ia)*r(),sb=str(b,ib)*bon(b,ib)*r();
- a.f=b.f=1;a.foe=b.id;b.foe=a.id;hurt(a,sb*.25);hurt(b,sa*.25);
+ a.f=b.f=1;a.foe=b.id;b.foe=a.id;hurt(a,sb*.25*snowDef(a,ia));hurt(b,sa*.25*snowDef(b,ib));
  if(size(a)<.3||size(b)<.3){const w=size(a)<.3?b:a,l=w==a?b:a;log(`⚔ ${G.K[w.k].name} venceu uma batalha contra ${G.K[l.k].name}`)}}
 function armyStep(){
  // ataque automático: exército parado e em guerra persegue inimigos a até 3 casas
@@ -710,7 +712,7 @@ function armyStep(){
  for(const a of G.A){a.f=0;a.foe=0}
  const L=G.A;for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];if(!atWar(a.k,b.k)||size(a)<.3||size(b)<.3||onWater(a)||onWater(b))continue;/* sem combate naval */const d=dist(a,b);
   if(d<=1)battle(a,b);else if(d<=3){// atiradores e cerco alcançam 2 casas; arqueiros e cerco, 3
-   const sa=str(a,a.y*G.W+a.x,d),sb=str(b,b.y*G.W+b.x,d);if(sa>0){hurt(b,sa*.2);a.f=1;a.foe=b.id}if(sb>0){hurt(a,sb*.2);b.f=1;b.foe=a.id}
+   const sa=str(a,a.y*G.W+a.x,d),sb=str(b,b.y*G.W+b.x,d);if(sa>0){hurt(b,sa*.2*snowDef(b));a.f=1;a.foe=b.id}if(sb>0){hurt(a,sb*.2*snowDef(a));b.f=1;b.foe=a.id}
    if(size(a)<.3||size(b)<.3){const w=size(a)<.3?b:a,l=w==a?b:a;log(`🏹 ${G.K[w.k].name} destruiu um exército de ${G.K[l.k].name} à distância`)}}}
  G.A=G.A.filter(a=>size(a)>=.3);
  for(const a of G.A){if(a.goal&&a.x==a.goal[0]&&a.y==a.goal[1]){a.goal=null;a.rpn=0;const ct=cityAt(a.x,a.y);
@@ -720,7 +722,7 @@ function armyStep(){
 function sieges(){
  for(const c of [...G.C]){const L=armiesAt(c.x,c.y),M=defMax(c);
   const att=L.filter(a=>atWar(a.k,c.k)&&!isCiv(a)),dfn=L.some(a=>a.k==c.k||G.rel[a.k][c.k]==2);
-  if(att.length&&!dfn){c.sg=1;c.sgl=G.day;c.sk=att[0].k;for(const a of att){c.def-=siegePow(a);hurt(a,Math.max(0,c.def)*.03)}
+  if(att.length&&!dfn){c.sg=1;c.sgl=G.day;c.sk=att[0].k;const sd=MAP.sn&&MAP.sn[c.y*G.W+c.x]?.8:1;for(const a of att){c.def-=siegePow(a)*sd;hurt(a,Math.max(0,c.def)*.03)}
    if(c.def<=0)capture(c,att[0].k)}
   else{c.sg=0;if(G.day-(c.sgl||-99)>3)c.def=Math.min(M,c.def+M*.015)}}}// só se recupera 3 dias depois do cerco acabar
 const siegePow=a=>{let s=.1*size(a);for(const u in a.u)s+=a.u[u]*UN[u].sg;return s};
@@ -1848,7 +1850,7 @@ function renderInfo(){const el=$('#info');let h='';
   if(k.pos)h=`<b>✅ Terras escolhidas!</b><br><small>Aguardando os outros jogadores escolherem...</small>`;
   else{h=`<b>👑 Onde fundar ${k.cap}?</b><br><small>Toque no mapa para escolher. Reinos não podem ficar a menos de ${MINSEP} casas um do outro.</small>`;
    if(UI.sel){const[x,y]=UI.sel,e=placeErr(NET.me,x,y);
-    if(e)h+=`<br><span class=dn>✗ ${e}</span>`;else{const f=calcFx(x,y);h+=`<br><b>${terOf(y*G.W+x).n}</b>${MAP.sn&&calcFx(x,y).co>.2?' · ❄ frio: gasta mais lenha':''} · 🌾${f.f.toFixed(1)} 🪵${f.w.toFixed(1)} 🪨${f.s.toFixed(1)} ⛏️${f.i.toFixed(1)} 🌊${f.wa.toFixed(1)}${rgnTxt(x,y)}<br>${BT('🚩 Fundar a capital aqui',{a:'place',x,y})}`}}}}
+    if(e)h+=`<br><span class=dn>✗ ${e}</span>`;else{const f=calcFx(x,y);h+=`<br><b>${terOf(y*G.W+x).n}</b>${MAP.sn&&MAP.sn[y*G.W+x]?' · ❄ neve: +20% de defesa, gasta mais lenha':MAP.sn&&calcFx(x,y).co>.2?' · ❄ frio: gasta mais lenha':''} · 🌾${f.f.toFixed(1)} 🪵${f.w.toFixed(1)} 🪨${f.s.toFixed(1)} ⛏️${f.i.toFixed(1)} 🌊${f.wa.toFixed(1)}${rgnTxt(x,y)}<br>${BT('🚩 Fundar a capital aqui',{a:'place',x,y})}`}}}}
  else{const a=UI.army&&G.A.find(x=>x.id==UI.army&&x.k==NET.me);
   if(a){const ct=cityAt(a.x,a.y);h=`<b>⚔ Exército ${a.id}</b> — ${unitsStr(a.u)}<br><small>Toque no mapa para mover${ct?'; toque de novo aqui para abrir '+ct.n:''}.</small> ${NV('Detalhes','exercito',a.id,'sm')}${ct&&ct.k==NET.me?`<button class=sm data-act="cgo:${ct.id}:construir">🔨 Construir</button><button class=sm data-act="cgo:${ct.id}:treinar">⚔ Treinar</button>`:''}<button class=sm data-act="desel:">✕</button>`}
   else if(UI.sel){const[x,y]=UI.sel,i=y*G.W+x,t=terOf(i),o=OWN[i],c=cityAt(x,y),fe=MAP.f[i];
