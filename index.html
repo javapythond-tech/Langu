@@ -102,7 +102,7 @@ table{width:100%;border-collapse:collapse}td{padding:3px 4px;border-bottom:1px s
  <div class="box" id="scrSom" hidden><h2>Configurações</h2><h4>Qualidade gráfica</h4><div class="row" id="qPick" style="justify-content:center"></div><small id="qDesc"></small><h4>Interface</h4><label style="justify-content:center">Tamanho da interface <select id="cHz"><option value="1">Normal</option><option value="1.25">+25%</option><option value="1.5">+50%</option><option value="1.75">+75%</option></select></label><h4>Desempenho</h4><label style="justify-content:center"><input type="checkbox" id="cFps"> Mostrar FPS durante o jogo</label><label style="justify-content:center"><input type="checkbox" id="c60"> Ativar 60 FPS (mais fluido, pesa mais no celular)</label><h4>Som</h4><div id="volMenu" style="display:flex;flex-direction:column;align-items:center;gap:4px;margin:8px 0"></div><button class="pap" data-scr="Main" data-ic="voltar">Voltar</button></div>
  <div class="box" id="scrSolo" hidden><h2>Jogo solo</h2><small>Você contra bots simples — ótimo para testar. Os bots usam as bandeiras restantes.</small>
   <label>Reinos (você + bots) <select id="mN"><option value="1">1 (sem bots)</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
-  <label>Mapa <select id="mSize"><option value="72x48">Pequeno</option><option value="96x64" selected>Médio</option><option value="128x84">Grande</option></select></label><label>Tipo de mapa <select id="mType"><option value="0">Continente</option><option value="1">Ilhas e continentes</option></select></label>
+  <label>Mapa <select id="mSize"><option value="72x48">Pequeno</option><option value="96x64" selected>Médio</option><option value="128x84">Grande</option><option value="180x120">Extra grande</option><option value="222x146">Titânico</option></select></label><label>Tipo de mapa <select id="mType"><option value="0">Continente</option><option value="1">Ilhas e continentes</option><option value="2">Ilhas</option></select></label>
   <button class="big" id="bSolo" data-ic="continuar">Começar</button><button class="pap" data-scr="Main" data-ic="voltar">Voltar</button></div>
  <div class="box" id="scrMulti" hidden><h2>Multiplayer</h2>
   <div id="mpChoose" style="display:contents">
@@ -390,7 +390,7 @@ function initVolUI(){const p=$('#volp');renderVol();
  const tog=()=>{p.hidden=!p.hidden;if(!p.hidden)renderVol()};$('#zsnd').onclick=tog}
 
 // ===== PARTE 2: GERAÇÃO DO MAPA =====
-// mt: 0 = continente (um bloco grande no meio); 1 = ilhas e continentes (vários centros de terra separados por mar)
+// mt: 0 = continente; 1 = ilhas e continentes (3–6 massas); 2 = ilhas (muitas ilhas pequenas e médias)
 function genMap(seed,W,H,mt=0){
  const R=RNG(seed),N=W*H;
  const noise=sc=>{const gw=Math.ceil(W/sc)+2,g=new Float32Array(gw*(Math.ceil(H/sc)+2));for(let i=0;i<g.length;i++)g[i]=R();
@@ -399,10 +399,11 @@ function genMap(seed,W,H,mt=0){
  const t=new Uint8Array(N),f=new Uint8Array(N),h=new Float32Array(N),rd=new Int8Array(N).fill(-1);
  // ilhas: 3 a 6 centros espalhados, cada um com seu tamanho (sorteados só neste tipo, para o continente continuar igual)
  const IS=[];if(mt==1){const RI2=RNG(seed^0x5bd1e995),n=3+(RI2()*4|0);for(let j=0;j<n;j++){let cx,cy,ok=0;for(let k=0;k<40&&!ok;k++){cx=W*(.15+RI2()*.7);cy=H*(.15+RI2()*.7);ok=IS.every(([a,b])=>Math.hypot(a-cx,b-cy)>Math.min(W,H)*.34)}IS.push([cx,cy,Math.min(W,H)*(.14+RI2()*.1)])}}
+ else if(mt==2){const RI2=RNG(seed^0x2c1b3c6d),n=Math.round(W*H/650);for(let j=0;j<n*3&&IS.length<n;j++){const r=5.5+RI2()*5,cx=W*(.06+RI2()*.88),cy=H*(.08+RI2()*.84);if(IS.every(([a,b,q])=>Math.hypot(a-cx,b-cy)>(q+r)*1.25))IS.push([cx,cy,r])}}
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
   const i=y*W+x,d=Math.max(Math.abs(x/W*2-1),Math.abs(y/H*2-1));
   let e=n1(x,y)*.55+n2(x,y)*.3+n3(x,y)*.15-Math.pow(d,4)*.6+.1;
-  if(mt==1){let dc=9;const wob=1+(n2(x,y)-.5)*.7;for(const[cx,cy,r]of IS){const q=Math.hypot((x-cx)/r,(y-cy)/r)*wob;if(q<dc)dc=q}/* bordas irregulares */e=n1(x,y)*.5+n2(x,y)*.32+n3(x,y)*.18-Math.pow(d,6)*.5+.31-dc*dc*.36}
+  if(mt>=1){let dc=9;const wob=1+(n2(x,y)-.5)*.7;for(const[cx,cy,r]of IS){const q=Math.hypot((x-cx)/r,(y-cy)/r)*wob;if(q<dc)dc=q}/* bordas irregulares */e=n1(x,y)*.5+n2(x,y)*.32+n3(x,y)*.18-Math.pow(d,6)*.5+.31-dc*dc*.36}
   h[i]=e;
   const m=m1(x,y)*.65+m2(x,y)*.35;
   t[i]=e<.42?T.OC:e<.445?T.PR:e>.79?T.MT:e>.7?T.CL:m<.34?T.DE:m>.64&&e<.55?T.PA:m>.52?T.FL:T.CA}
@@ -539,7 +540,7 @@ function checkStart(){if(G.phase!='place'||!G.K.every(k=>k.ai||k.pos))return;pla
  G.phase='play';refreshOwner();log('⚔ Todos escolheram suas terras. A partida começou!')}
 
 // ---- caminho (A*) ----
-function astar(sx,sy,tx,ty,cost,lim=25000){const W=G.W,N=W*G.H,s=sy*W+sx,t=ty*W+tx;if(s==t||!(cost(tx,ty)<1e9))return null;
+function astar(sx,sy,tx,ty,cost,lim=Math.max(25000,G.W*G.H)){const W=G.W,N=W*G.H,s=sy*W+sx,t=ty*W+tx;if(s==t||!(cost(tx,ty)<1e9))return null;
  const g=new Float32Array(N).fill(1e9),fr=new Int32Array(N).fill(-1),cl=new Uint8Array(N),hp=[];
  const push=(f,i)=>{hp.push([f,i]);let n=hp.length-1;while(n){const p=(n-1)>>1;if(hp[p][0]<=hp[n][0])break;[hp[p],hp[n]]=[hp[n],hp[p]];n=p}};
  const pop=()=>{const top=hp[0],l=hp.pop();if(hp.length){hp[0]=l;let n=0;for(;;){const a=2*n+1,b=a+1;let m=n;if(a<hp.length&&hp[a][0]<hp[m][0])m=a;if(b<hp.length&&hp[b][0]<hp[m][0])m=b;if(m==n)break;[hp[m],hp[n]]=[hp[n],hp[m]];n=m}}return top};
@@ -647,8 +648,9 @@ function chooseBuild(k,c){if(!k.ai)return chooseBuildHuman(k,c);
 // ---- exércitos, batalhas, cercos ----
 const isR=u=>CLS[u]=='rng'||CLS[u]=='sie';
 const dist=(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y));
+const RG3=u=>u=='arqueiro'||CLS[u]=='sie';/* v0.45: alcance 3 */
 function str(a,i,rangedOnly){let p=0;const t=MAP.t[i],F=FORM[a.fm]||FORM.linha,cl=new Set();
- for(const u in a.u){const U=UN[u],c=CLS[u];if(c!='civ')cl.add(c);if(rangedOnly&&!isR(u))continue;let v=a.u[u]*(U.a*.6+U.df*.4);
+ for(const u in a.u){const U=UN[u],c=CLS[u];if(c!='civ')cl.add(c);if(rangedOnly&&!isR(u))continue;if(rangedOnly==3&&!RG3(u))continue;let v=a.u[u]*(U.a*.6+U.df*.4);
   if(u=='cavalaria'&&t==T.CA)v*=1.02;if(c=='rng'&&(t==T.FL||t==T.CL))v*=1.02;p+=v*(F.m[c]||1)*(F.m.all||1)}
  return p*(1+.07*Math.max(0,cl.size-1))}// armas combinadas: +7% por tipo extra
 // a arma sai do estoque ao treinar o soldado (e some quando ele morre); soldados com armadura que morrem levam a armadura junto
@@ -676,14 +678,14 @@ function armyStep(){
   for(const t in o.u)a.u[t]=(a.u[t]||0)+o.u[t];G.A=G.A.filter(x=>x!=o);if(!G.K[a.k].ai)msg(a.k,`Exércitos unidos: agora ${Math.round(size(a))} tropas`)}}
  for(const a of G.A){a.f=0;a.foe=0}
  const L=G.A;for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];if(!atWar(a.k,b.k)||size(a)<.3||size(b)<.3||onWater(a)||onWater(b))continue;/* sem combate naval */const d=dist(a,b);
-  if(d<=1)battle(a,b);else if(d==2){// só atiradores e cerco alcançam 2 casas
-   const sa=str(a,a.y*G.W+a.x,1),sb=str(b,b.y*G.W+b.x,1);if(sa>0){hurt(b,sa*.2);a.f=1;a.foe=b.id}if(sb>0){hurt(a,sb*.2);b.f=1;b.foe=a.id}
+  if(d<=1)battle(a,b);else if(d<=3){// atiradores e cerco alcançam 2 casas; arqueiros e cerco, 3
+   const sa=str(a,a.y*G.W+a.x,d),sb=str(b,b.y*G.W+b.x,d);if(sa>0){hurt(b,sa*.2);a.f=1;a.foe=b.id}if(sb>0){hurt(a,sb*.2);b.f=1;b.foe=a.id}
    if(size(a)<.3||size(b)<.3){const w=size(a)<.3?b:a,l=w==a?b:a;log(`🏹 ${G.K[w.k].name} destruiu um exército de ${G.K[l.k].name} à distância`)}}}
  G.A=G.A.filter(a=>size(a)>=.3);
  for(const a of G.A){if(a.goal&&a.x==a.goal[0]&&a.y==a.goal[1]){a.goal=null;a.rpn=0;const ct=cityAt(a.x,a.y);
    if(ct&&ct.k!=a.k&&!atWar(a.k,ct.k)&&!isCiv(a)&&!G.K[a.k].ai)msg(a.k,`Seu exército chegou a ${ct.n}, mas você não está em guerra com ${G.K[ct.k].name}. Declare guerra para sitiar.`);
    else if(ct&&atWar(a.k,ct.k)&&!G.K[a.k].ai)msg(a.k,`⚔ Cerco a ${ct.n} começou: cerca de ${siegeDays(ct,siegePow(a))} dias para tomar.`)}
-  if(a.goal&&!a.path.length&&!a.f&&!G.A.some(b=>atWar(a.k,b.k)&&!onWater(b)&&dist(a,b)<=1)){if(a.rp>G.day)continue;a.rpn=Math.min(8,(a.rpn||0)+1);a.rp=G.day+a.rpn-1;const p=astar(a.x,a.y,a.goal[0],a.goal[1],mc(a.k),12000);if(p&&p.length)a.path=p;else a.goal=null}}}// se o caminho vive sendo interrompido, espera cada vez mais para recalcular
+  if(a.goal&&!a.path.length&&!a.f&&!G.A.some(b=>atWar(a.k,b.k)&&!onWater(b)&&dist(a,b)<=1)){if(a.rp>G.day)continue;a.rpn=Math.min(8,(a.rpn||0)+1);a.rp=G.day+a.rpn-1;const p=astar(a.x,a.y,a.goal[0],a.goal[1],mc(a.k),Math.max(12000,G.W*G.H*.5));if(p&&p.length)a.path=p;else a.goal=null}}}// se o caminho vive sendo interrompido, espera cada vez mais para recalcular
 function sieges(){
  for(const c of [...G.C]){const L=armiesAt(c.x,c.y),M=defMax(c);
   const att=L.filter(a=>atWar(a.k,c.k)&&!isCiv(a)),dfn=L.some(a=>a.k==c.k||G.rel[a.k][c.k]==2);
@@ -836,9 +838,13 @@ function tick(){if(G.over||G.phase!='play')return;G.day++;const b0=G.K.map(k=>({
 // Entreposto: um Mercador instala longe do próprio território; aumenta o comércio com o reino mais próximo dele
 // (vale só se houver comércio possível: sem guerra, sem embargo; o imposto de importação continua valendo).
 // Inimigos em guerra destroem o entreposto passando um exército por cima.
-const POSTMAX=4,VASARMY=30;
+const POSTMAX=4;
+/* limite de soldados do vassalo conforme a população total do suserano */
+const vasArmy=k=>{const p=k&&k.sus!=null&&G.K[k.sus]?G.K[k.sus].pop:0;return p>300?150:p>200?100:p>100?80:50};
 const isVas=id=>G.K[id]&&G.K[id].sus!=null;
 const vassalsOf=id=>G.K.filter(k=>k.alive&&k.sus==id);
+/* soldados em treino ou na reserva (contam para o limite do vassalo) */
+const pendT=id=>G.C.reduce((t,c)=>{if(c.k!=id)return t;for(const q of c.tq||[])if(!UN[q.u].civ)t+=q.n;for(const u in c.rs||{})t+=c.rs[u];return t},0);
 const troops=id=>{let n=0;for(const a of G.A)if(a.k==id)for(const u in a.u)if(!UN[u].civ)n+=a.u[u];return n};
 function postHost(p){let best=null,bd=16;for(const c of G.C){if(c.k==p.k)continue;const d=Math.hypot(c.x-p.x,c.y-p.y);if(d<bd){bd=d;best=c.k}}return best}
 function postErr(kid,x,y){const k=G.K[kid];if(!k.tech.entrepostos)return'Pesquise Entrepostos comerciais';
@@ -877,7 +883,7 @@ function feudoCmd(kid,c){const k=G.K[kid];
   if(['war','offer','embargo','embargoA','fronteira'].includes(c.a)){msg(kid,`Como subreino, a diplomacia segue ${G.K[k.sus].name}`);return true}
   if(c.a=='settle'){msg(kid,'Subreinos não podem fundar novas cidades');return true}
   if(c.a=='recruit'){const U=UN[c.u];if(U&&U.civ&&c.u=='colono'){msg(kid,'Subreinos não podem fundar novas cidades');return true}
-   if(U&&!U.civ&&troops(kid)+Math.max(1,c.n|0)>VASARMY){msg(kid,`Subreinos podem ter no máximo ${VASARMY} soldados`);return true}}}
+   if(U&&!U.civ&&troops(kid)+pendT(kid)+Math.max(1,c.n|0)>vasArmy(k)){msg(kid,`Subreinos podem ter no máximo ${vasArmy(k)} soldados (depende da população do suserano)`);return true}}}
  if((c.a=='offer'||c.a=='war')&&isVas(c.to)&&c.to!=kid){msg(kid,`${G.K[c.to].name} é vassalo de ${G.K[G.K[c.to].sus].name}: trate com o suserano`);return true}
  if(c.a=='offer'&&c.ty=='vas'){const o=c.to,O=G.K[o];if(!O||!O.alive||o==kid)return true;
   if(!k.tech.vassalagem){msg(kid,'Pesquise Vassalagem');return true}
@@ -919,8 +925,8 @@ function attract(k){let v=k.st.ouro;for(const r of TRES)v+=(k.st[r]||0)*MB[r];co
 function migrate(){if(G.day%5)return;if(!G.fb)G.fb=G.K.map(()=>Array(G.K.length).fill(0));if(!G.mg)G.mg=G.K.map(()=>Array(G.K.length).fill(0));if(!G.mgt)G.mgt=G.K.map(()=>Array(G.K.length).fill(0));
  const L=G.K.filter(k=>k.alive&&k.pop>20&&citiesOf(k.id).length),A={};for(const k of L)A[k.id]=attract(k);
  for(const k of L){const fl=[];let tot=0;
-  for(const o of L){if(o==k||atWar(k.id,o.id)||G.fb[o.id][k.id])continue;const r=A[o.id]/Math.max(.01,A[k.id]);if(r<1.15)continue;const f=k.pop*.004*Math.min(2,r-1.15);fl.push([o,f]);tot+=f}
-  const cap=k.pop*.006,sc=tot>cap?cap/tot:1;let out=0;
+  for(const o of L){if(o==k||atWar(k.id,o.id)||G.fb[o.id][k.id])continue;const r=A[o.id]/Math.max(.01,A[k.id]);if(r<1.15)continue;const f=k.pop*.002*Math.min(2,r-1.15);fl.push([o,f]);tot+=f}
+  const cap=k.pop*.003,/* v0.45: imigração 50% mais lenta */sc=tot>cap?cap/tot:1;let out=0;
   const mv={};for(const[o,f0]of fl){const n=f0*sc;if(n<.05)continue;const m=movePeople(k,o,n);out+=m;mv[o.id]=m;G.mgt[k.id][o.id]+=m}
   for(let j=0;j<G.mg[k.id].length;j++)G.mg[k.id][j]=G.mg[k.id][j]*.9+(mv[j]||0)*.1;// média de pessoas por 5 dias
   k.em=(k.em||0)*.85+out/Math.max(30,k.pop)*.15}}
@@ -1510,7 +1516,7 @@ P.reino=()=>{const k=myK(),cs=citiesOf(k.id);
  return`<h3>${k.name}</h3><p>${flagImg(k.flag,28)} Capital: <b>${(cs.find(c=>c.cap)||{}).n||'—'}</b> · 🏘 ${cs.length} cidades · 👥 ${fm(k.pop)} · 🛡 ${fm(power(k.id))}</p>
  <h4>Recursos</h4><table>${RES.map(r=>`<tr><td>${RI[r]} ${r[0].toUpperCase()+r.slice(1)}</td><td><b>${fm(k.st[r])}</b></td><td class=${k.inc[r]>=0?'up':'dn'}>${k.inc[r]>=0?'+':''}${fm(k.inc[r]||0)}/dia</td></tr>`).join('')}</table>
  ${k.starve?'<p class=warn>'+icon('icones/fome_16x16')+' Fome! A população está diminuindo. Construa fazendas ou retome o comércio.</p>':''}${k.broke?'<p class=warn>⚠ Sem ouro! As tropas estão desertando.</p>':''}${popBox(k)}
- ${k.sus!=null?`<p class=warn>👑 Vassalo de <b>${G.K[k.sus].name}</b>: produção −25%, até ${VASARMY} soldados, sem diplomacia nem novas cidades.</p>`:''}
+ ${k.sus!=null?`<p class=warn>👑 Vassalo de <b>${G.K[k.sus].name}</b>: produção −25%, até ${vasArmy(k)} soldados, sem diplomacia nem novas cidades.</p>`:''}
  ${vassalsOf(k.id).length?`<h4>Vassalos</h4><p>${vassalsOf(k.id).map(v=>`${flagImg(v.flag)} ${v.name} <small>(antes ${v.on||v.name}) · 🏘 ${citiesOf(v.id).length}</small>`).join('<br>')}</p>`:''}
  ${(G.P||[]).some(p=>p.k==k.id)?`<h4>Entrepostos</h4><p>${G.P.filter(p=>p.k==k.id).map(p=>`🏪 (${p.x},${p.y}) — com ${p.h!=null?G.K[p.h].name+(canTrade(k.id,p.h)?' · ativo':' · parado (guerra/embargo)'):'ninguém por perto'}`).join('<br>')}</p>`:''}
  <h4>Impostos: ${Math.round(k.tax*100)}%</h4><input type=range min=0 max=60 value=${Math.round(k.tax*100)} data-ci=tax>
@@ -1602,7 +1608,7 @@ function attackSec(c){const me=NET.me,o=G.K[c.k],war=atWar(me,c.k),ally=G.rel[me
  return h+`<h4>Seus exércitos</h4>`+L.map(a=>{const d=siegeDays(c,siegePow(a)),dist=Math.max(Math.abs(a.x-c.x),Math.abs(a.y-c.y)),here=a.x==c.x&&a.y==c.y;
   return`<div class=card>${NV(`Exército ${a.id}`,'exercito',a.id,'lnk')} <small>${unitsStr(a.u)}</small><br><small>${here?'⚔ sitiando agora':`a ${dist} casas`} · cerco em ~${d==Infinity?'∞':d} dias</small><br>${here?'':BT('⚔ Enviar para sitiar',{a:'move',army:a.id,x:c.x,y:c.y},!war,'sm')}</div>`}).join('')}
 P.cidade=()=>{const c=G.C.find(x=>x.id==UI.city);if(!c)return'Cidade não existe mais.';const mine=c.k==NET.me,k=myK(),st=k.st,f=c.fx,ter=TER[MAP.t[c.y*G.W+c.x]];
- let h=`<h3>${c.cap?'★ ':''}${c.n}</h3>${!mine&&c.sg?`<p class=warn>⚔ ${Math.round(clamp(1-c.def/defMax(c),0,1)*100)}% tomada</p>`:''}<p class=stat>${KN(G.K[c.k])} · 👥 ${Math.floor(c.pop)}/${Math.floor(c.hous)} · 🛡 ${Math.floor(c.def)}/${Math.floor(defMax(c))} · ${ter.n} ${NV('📍','center',c.id)}</p>`;
+ let h=`${mine?NV(icon('icones/voltar_16x16',16)+' Cidades','cidades','','sm'):''}<h3>${c.cap?'★ ':''}${c.n}</h3>${!mine&&c.sg?`<p class=warn>⚔ ${Math.round(clamp(1-c.def/defMax(c),0,1)*100)}% tomada</p>`:''}<p class=stat>${KN(G.K[c.k])} · 👥 ${Math.floor(c.pop)}/${Math.floor(c.hous)} · 🛡 ${Math.floor(c.def)}/${Math.floor(defMax(c))} · ${ter.n} ${NV('📍','center',c.id)}</p>`;
  const terr=()=>{const sc=cityScore(c),nx=radNext(c),pr=nx?Math.min(1,(sc-(Math.max(0,radBase(c)-1)*4.5)**2)/(nx-(Math.max(0,radBase(c)-1)*4.5)**2)):1;
   return`<h4>Território e recursos</h4><p><small>🗺 Raio <b>${rad(c)}</b>${G.K[c.k].tech.trilhas?' (+1 Trilhas)':''} · ${nx?`próximo raio ${Math.round(pr*100)}%`:'máximo'}</small><br><span class=bar style="width:100%"><i style="width:${pr*100}%"></i></span></p>
  <div class=fx>🌾 Fertilidade ${bar(f.f)} 🪵 Madeira ${bar(f.w)} 🪨 Pedra ${bar(f.s)} ⛏️ Ferro ${bar(f.i)} 🌊 Água ${bar(f.wa)}</div>${rgnTxt(c.x,c.y)}`};
@@ -1838,8 +1844,8 @@ function hostLobby(){const v=$('#hSize')?.value,nv=$('#hN')?.value,tv=$('#hType'
  <b>Jogadores (${NET.lobby.length}/6)</b>${plist(pub())}
  <label>Bots extras <select id=hN>${[0,1,2,3,4,5].filter(n=>n+NET.lobby.length<=6).map(n=>`<option value=${n} ${n==(+nv||0)?'selected':''}>${n?n:'Nenhum'}</option>`).join('')}</select></label>
  <small>A partida tem só os jogadores da sala — bots apenas se você escolher acima.</small>
- <label>Tipo de mapa <select id=hType><option value="0">Continente</option><option value="1">Ilhas e continentes</option></select></label>
- <label>Mapa <select id=hSize><option value="72x48">Pequeno</option><option value="96x64" selected>Médio</option><option value="128x84">Grande</option></select></label>
+ <label>Tipo de mapa <select id=hType><option value="0">Continente</option><option value="1">Ilhas e continentes</option><option value="2">Ilhas</option></select></label>
+ <label>Mapa <select id=hSize><option value="72x48">Pequeno</option><option value="96x64" selected>Médio</option><option value="128x84">Grande</option><option value="180x120">Extra grande</option><option value="222x146">Titânico</option></select></label>
  <button class=big id=bStart>${icon('icones/continuar_16x16',18)} Iniciar partida</button>`;if(v)$('#hSize').value=v;if(tv)$('#hType').value=tv;
  $('#bStart').onclick=()=>{const n=NET.lobby.length+(+$('#hN').value||0),[W,H]=$('#hSize').value.split('x').map(Number);// jogadores da sala + bots escolhidos (nunca completa sozinho)
   const g=startGame(pub(),n,W,H,+$('#hType').value);NET.conns.forEach((c,i)=>{c.kid=i+1;c.send(enc({t:'start',...g,me:i+1}))})}}
