@@ -1280,8 +1280,7 @@ function lotScore(b,x,y,d){const i=y*G.W+x,t=MAP.t[i],f=MAP.f[i];
  if(b=='pedreira')return(f==2?3:0)+(t==T.CL?2:0)-d;
  return-d-(f?.5:0)}
 // muralhas: paliçada (nível 1) ou pedra (2+), em volta do bloco 3x3 do centro
-/* v0.52: muralhas não aparecem no mapa (só o efeito de defesa); mude para true para voltar a desenhar */
-const SHOWWALL=false;
+/* v0.52.1: muralhas da colônia alienígena não aparecem no mapa (o efeito de defesa continua) */
 function drawWalls(x,c){const m=c.b.muralha||0,al=G.K[c.k].alien&&IM['construcoes/muralha_alien_h_16x16'],pre=al?'construcoes/muralha_alien':m>1?'construcoes/muralha':'construcoes/palicada',X0=(c.x-1)*TS,Y0=(c.y-1)*TS,E=3*TS;
  for(let i=0;i<3;i++){const X=X0+i*TS;x.drawImage(IM[pre+'_h_16x16'],X,Y0-8);x.drawImage(IM[pre+'_h_16x16'],X,Y0+E-8)}
  for(let i=0;i<3;i++){const Y=Y0+i*TS;x.drawImage(IM[pre+'_v_16x16'],X0-8,Y);x.drawImage(IM[pre+'_v_16x16'],X0+E-8,Y)}
@@ -1355,7 +1354,7 @@ function drawLife(vx0,vy0,vx1,vy1){LIFE.vw=[vx0*TS-32,vy0*TS-32,vx1*TS+48,vy1*TS
  const all=[];for(const id in LIFE.lay){const c=cm[id];if(!c)continue;for(const l of LIFE.lay[id].L)if(l.x>=vx0&&l.y>=vy0&&l.x<=vx1&&l.y<=vy1)all.push([l,c])}
  all.sort((a,b)=>(a[0].b!='fazenda')-(b[0].b!='fazenda')||a[0].y-b[0].y);
  for(const[l,c]of all)spr2(CX,LSPK(l.b,l.v,G.K[c.k].alien),0,l.x*TS+8,l.y*TS+16,l.b=='quartel'?G.K[c.k].col:null);
- if(SHOWWALL)for(const c of G.C)if(c.b.muralha&&c.x>=vx0-2&&c.y>=vy0-2&&c.x<=vx1+2&&c.y<=vy1+2)drawWalls(CX,c)}
+ for(const c of G.C)if(c.b.muralha&&!G.K[c.k].alien&&c.x>=vx0-2&&c.y>=vy0-2&&c.x<=vx1+2&&c.y<=vy1+2)drawWalls(CX,c)}
 function drawVil(vx0,vy0,vx1,vy1,cm){for(const v of LIFE.vil){const c=cm[v.c];if(!c)continue;const bx=v.x,by=v.y;if(bx<vx0*TS||by<vy0*TS||bx>vx1*TS+TS||by>vy1*TS+TS)continue;
   const base='aldeoes/'+(G.K[c.k].alien&&IM['aldeoes/alien_aldeao_parado_8x8']?VSPA:VSP)[v.r],f=(LIFE.t*6+v.ph*3)|0,k=v.r=='idle'?(v.st=='work'?base+'_parado_8x8':base+'_andar_8x8_2f'):v.st=='work'?base+'_trabalhar_8x8_2f':v.carry?base+'_carregando_8x8_2f':base+'_andar_8x8_2f';
   spr2(CX,k,f,bx,by+1,G.K[c.k].col,v.fl)}}
@@ -1515,7 +1514,7 @@ function ckBuild(cx,cy,fr){bakeChunk(cx,cy);const N=CK.n,S=N*TS,W=G.W,H=G.H,c=do
  if(roadC)x.drawImage(roadC,cx*S,cy*S,w,h,0,0,w,h);if(ownC)x.drawImage(ownC,cx*S,cy*S,w,h,0,0,w,h);
  if(G.phase=='play'&&LIFE.lots){x.save();x.translate(-cx*S,-cy*S);const x0=cx*N-1,y0=cy*N-1,x1=cx*N+N,y1=cy*N+N;
   for(const[l,col,al]of LIFE.lots)if(l.x>=x0&&l.y>=y0&&l.x<=x1&&l.y<=y1)spr2(x,LSPK(l.b,l.v,al),0,l.x*TS+8,l.y*TS+16,l.b=='quartel'?col:null);
-  if(SHOWWALL)for(const c of G.C)if(c.b.muralha&&c.x>=x0-2&&c.y>=y0-2&&c.x<=x1+2&&c.y<=y1+2)drawWalls(x,c);
+  for(const c of G.C)if(c.b.muralha&&!G.K[c.k].alien&&c.x>=x0-2&&c.y>=y0-2&&c.x<=x1+2&&c.y<=y1+2)drawWalls(x,c);
   for(const c of G.C)if(c.x>=x0-1&&c.y>=y0-1&&c.x<=x1+1&&c.y<=y1+2)drawCity(x,c);x.restore()}
  return c}
 function drawAnim(vx0,vy0,vx1,vy1){const N=CK.n,S=N*TS,now=performance.now(),fr=(now/240|0)%4,t0=now;
