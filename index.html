@@ -905,8 +905,8 @@ function popTick(k,c){const Tt=k.tech,hl=homeless(c),gm=(1-Math.min(.6,(k.em||0)
  else if(c.pop<c.hous){const g=(.002+.0045*(1-k.tax*1.6))*gm*(Tt.ruas?1.2:1)*(Tt.estradas?1.1:1)*(MAP.t[c.y*G.W+c.x]==T.PA?.9:1);c.pop=Math.min(c.hous,c.pop*(1+g)+.015)}
  else c.pop+=c.pop*.0003*gm;// casas cheias: uma pequena parte nasce sem teto
  if(hl>0)c.pop-=hl*.004;// sem-teto morrem ou vão embora aos poucos
- // criminalidade 0–100: sobe com sem-teto e imigrantes recentes, fome e falência; Quartel ajuda a conter
- c.im=(c.im||0)*.995;const p=Math.max(1,c.pop),tg=clamp(100*(homeless(c)/p*1.6+c.im/p)+(k.starve?15:0)+(k.broke?10:0)-(c.b.quartel?8:0),0,100);
+ // criminalidade 0–100: sobe com sem-teto (imigrante não pesa por si só), fome e falência; Quartel ajuda a conter
+ c.im=(c.im||0)*.995;const p=Math.max(1,c.pop),tg=clamp(100*(homeless(c)/p*1.6)+(k.starve?15:0)+(k.broke?10:0)-(c.b.quartel?8:0),0,100);
  const o=c.cr||0;c.cr=o+(tg-o)*.01;
  if(c.cr>.5){const d=c.pop*c.cr*.000015;c.pop-=d;k.crd=(k.crd||0)+d}// mortes por crime
  if(!k.ai&&o<40&&c.cr>=40)msg(k.id,`${c.n}: a criminalidade passou de 40% e está matando gente e travando a produção`);
