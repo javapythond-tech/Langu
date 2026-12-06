@@ -54,7 +54,7 @@ img.flag{image-rendering:pixelated;vertical-align:middle;width:auto}
 #tabs em{position:absolute;top:0;right:4px;background:#c22;border-radius:9px;padding:0 5px;font-style:normal;font-size:11px}
 #panel{position:fixed;right:0;top:44px;bottom:calc(56px + env(safe-area-inset-bottom));width:420px;max-width:100%;z-index:7;display:flex;flex-direction:column;
  border-style:solid;border-width:16px;border-image:var(--pan) 8 fill/16px round}
-#ph{display:flex;justify-content:flex-end;gap:4px;margin:-8px -8px 0 0}#ph .tall{display:none}
+#ph{display:flex;justify-content:flex-end;gap:4px;margin:-8px -8px 0 0}#ph .cauto{opacity:.55}#ph .cauto.on{opacity:1;outline:2px solid #7ddc6a}#ph .tall{display:none}
 #pb{overflow-y:auto;padding:0 4px 12px;flex:1;-webkit-overflow-scrolling:touch}
 #pb h3{margin:0 0 6px;border-style:solid;border-width:8px 30px 14px;border-image:var(--rib) 4 15 7 fill/8px 30px 14px stretch;color:#fbecc8;text-shadow:1px 1px 0 #3a1008;text-align:center;font-size:16px}
 #pb h3 small{color:inherit!important;opacity:.85}
@@ -115,7 +115,7 @@ table{width:100%;border-collapse:collapse}td{padding:3px 4px;border-bottom:1px s
 </div>
 <div id="game" hidden><canvas id="cv"></canvas><div id="top"></div><div id="info" hidden></div>
 <div id="hud"><div id="zoom"><button id="zin" title="Aproximar">+</button><button id="zout" title="Afastar">−</button><button id="zmap" title="Minimapa" data-ic="minimapa"></button><button id="zsnd" title="Som"></button></div><canvas id="mini" title="Toque para ir até o local"></canvas></div>
-<div id="panel" hidden><div id="ph"><button class="tall" id="ptall" data-ic="expandir"></button><button class="x" id="pclose"></button></div><div id="pb"></div></div>
+<div id="panel" hidden><div id="ph"><button class="cauto" id="pauto" hidden></button><button class="tall" id="ptall" data-ic="expandir"></button><button class="x" id="pclose"></button></div><div id="pb"></div></div>
 <div id="tabs"></div><div id="toasts"></div><div id="over" hidden></div></div>
 <div id="volp" hidden></div><div id="loadov" hidden style="position:fixed;inset:0;z-index:60;background:#0d2240;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#fbecc8;font:16px Georgia,serif"><b id="loadtx">Preparando o reino...</b><div style="width:220px;height:12px;border:2px solid #6b4a2a;background:#2a1a0c"><div id="loadbar" style="height:100%;width:0;background:#e8b02a"></div></div></div><div id="fps" hidden style="position:fixed;z-index:30;left:4px;top:calc(env(safe-area-inset-top) + 96px);background:#000a;color:#bfffb0;font:11px/1.35 monospace;padding:3px 6px;border-radius:4px;pointer-events:none;white-space:pre"></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" async></script>
@@ -754,6 +754,7 @@ function applyCmd(kid,c){const k=G.K[kid];if(!k||!k.alive||G.over)return;const s
  case'pol':if(c.key in k.pol)k.pol[c.key]=clamp(+c.v||0,0,100);break;
  case'auto':k.auto=c.v?1:0;break;
  case'exp':k.exp=c.v?1:0;break;
+ case'cauto':{if(!city||city.k!=kid||k.auto)return;city.auto=c.v?1:0;break}/* construção automática só nesta cidade */
  case'rename':{const nm=clean(c.name,18);if(city&&nm){city.n=nm;G.ov++}break}
  case'demol':{const B=BLD[c.b];if(!city||!B||!city.b[c.b])return;city.b[c.b]--;if(!city.b[c.b])delete city.b[c.b];const rf={};for(const r in B.c)rf[r]=Math.floor(B.c[r]*.3);for(const r in rf){st[r]+=rf[r];L(k,r,'Demolição',rf[r])}
   if(c.b=='estaleiro'||c.b=='muralha')G.terr=1;msg(kid,`${city.n}: ${B.n} demolido (devolvidos 30% dos materiais)`);break}
@@ -859,7 +860,7 @@ function aiTurn(k){const id=k.id,st=k.st,cs=citiesOf(id);if(!cs.length)return;ai
 function tick(){if(G.over||G.phase!='play')return;G.day++;const b0=G.K.map(k=>({...k.st}));
  for(const k of G.K)if(k.alive)econ(k);
  feudoTick();trade();migrate();aiBorders();for(const k of G.K)for(const r of RES)k.inc[r]=k.st[r]-b0[k.id][r];
- if(G.day%3==0)for(const k of G.K)if(k.alive&&k.auto)for(const c of citiesOf(k.id))if(!c.q.length&&G.day-(c.ab||-99)>=(k.ai?BOTB:18)){// jogadores: 1 obra automática a cada 18 dias por cidade; bots a cada BOTB dias (v0.47)
+ if(G.day%3==0)for(const k of G.K)if(k.alive)for(const c of citiesOf(k.id))if((k.auto||c.auto)&&!c.q.length&&G.day-(c.ab||-99)>=(k.ai?BOTB:18)){// jogadores: 1 obra automática a cada 18 dias por cidade; bots a cada BOTB dias (v0.47)
   const b=chooseBuild(k,c);if(b)c.ab=G.day;if(b&&!(b=='fazenda'&&(k.inc.comida||0)<0)&&k.st.madeira-(BLD[b].c.madeira||0)<(k._upk??=citiesOf(k.id).reduce((t,x)=>t+upkeepNeed(x).madeira,0))*.6)continue;/* bot guarda madeira para a manutenção */if(b){spend(k,BLD[b].c,1,'Construções');c.q.push({b,l:BLD[b].d,auto:1})}}
  for(const k of G.K)if(k.alive&&G.day%10==k.id%10)autoExpand(k);
  settlers();armyStep();sieges();torTick();ufoTick();
@@ -1279,6 +1280,8 @@ function lotScore(b,x,y,d){const i=y*G.W+x,t=MAP.t[i],f=MAP.f[i];
  if(b=='pedreira')return(f==2?3:0)+(t==T.CL?2:0)-d;
  return-d-(f?.5:0)}
 // muralhas: paliçada (nível 1) ou pedra (2+), em volta do bloco 3x3 do centro
+/* v0.52: muralhas não aparecem no mapa (só o efeito de defesa); mude para true para voltar a desenhar */
+const SHOWWALL=false;
 function drawWalls(x,c){const m=c.b.muralha||0,al=G.K[c.k].alien&&IM['construcoes/muralha_alien_h_16x16'],pre=al?'construcoes/muralha_alien':m>1?'construcoes/muralha':'construcoes/palicada',X0=(c.x-1)*TS,Y0=(c.y-1)*TS,E=3*TS;
  for(let i=0;i<3;i++){const X=X0+i*TS;x.drawImage(IM[pre+'_h_16x16'],X,Y0-8);x.drawImage(IM[pre+'_h_16x16'],X,Y0+E-8)}
  for(let i=0;i<3;i++){const Y=Y0+i*TS;x.drawImage(IM[pre+'_v_16x16'],X0-8,Y);x.drawImage(IM[pre+'_v_16x16'],X0+E-8,Y)}
@@ -1352,7 +1355,7 @@ function drawLife(vx0,vy0,vx1,vy1){LIFE.vw=[vx0*TS-32,vy0*TS-32,vx1*TS+48,vy1*TS
  const all=[];for(const id in LIFE.lay){const c=cm[id];if(!c)continue;for(const l of LIFE.lay[id].L)if(l.x>=vx0&&l.y>=vy0&&l.x<=vx1&&l.y<=vy1)all.push([l,c])}
  all.sort((a,b)=>(a[0].b!='fazenda')-(b[0].b!='fazenda')||a[0].y-b[0].y);
  for(const[l,c]of all)spr2(CX,LSPK(l.b,l.v,G.K[c.k].alien),0,l.x*TS+8,l.y*TS+16,l.b=='quartel'?G.K[c.k].col:null);
- for(const c of G.C)if(c.b.muralha&&c.x>=vx0-2&&c.y>=vy0-2&&c.x<=vx1+2&&c.y<=vy1+2)drawWalls(CX,c)}
+ if(SHOWWALL)for(const c of G.C)if(c.b.muralha&&c.x>=vx0-2&&c.y>=vy0-2&&c.x<=vx1+2&&c.y<=vy1+2)drawWalls(CX,c)}
 function drawVil(vx0,vy0,vx1,vy1,cm){for(const v of LIFE.vil){const c=cm[v.c];if(!c)continue;const bx=v.x,by=v.y;if(bx<vx0*TS||by<vy0*TS||bx>vx1*TS+TS||by>vy1*TS+TS)continue;
   const base='aldeoes/'+(G.K[c.k].alien&&IM['aldeoes/alien_aldeao_parado_8x8']?VSPA:VSP)[v.r],f=(LIFE.t*6+v.ph*3)|0,k=v.r=='idle'?(v.st=='work'?base+'_parado_8x8':base+'_andar_8x8_2f'):v.st=='work'?base+'_trabalhar_8x8_2f':v.carry?base+'_carregando_8x8_2f':base+'_andar_8x8_2f';
   spr2(CX,k,f,bx,by+1,G.K[c.k].col,v.fl)}}
@@ -1512,7 +1515,7 @@ function ckBuild(cx,cy,fr){bakeChunk(cx,cy);const N=CK.n,S=N*TS,W=G.W,H=G.H,c=do
  if(roadC)x.drawImage(roadC,cx*S,cy*S,w,h,0,0,w,h);if(ownC)x.drawImage(ownC,cx*S,cy*S,w,h,0,0,w,h);
  if(G.phase=='play'&&LIFE.lots){x.save();x.translate(-cx*S,-cy*S);const x0=cx*N-1,y0=cy*N-1,x1=cx*N+N,y1=cy*N+N;
   for(const[l,col,al]of LIFE.lots)if(l.x>=x0&&l.y>=y0&&l.x<=x1&&l.y<=y1)spr2(x,LSPK(l.b,l.v,al),0,l.x*TS+8,l.y*TS+16,l.b=='quartel'?col:null);
-  for(const c of G.C)if(c.b.muralha&&c.x>=x0-2&&c.y>=y0-2&&c.x<=x1+2&&c.y<=y1+2)drawWalls(x,c);
+  if(SHOWWALL)for(const c of G.C)if(c.b.muralha&&c.x>=x0-2&&c.y>=y0-2&&c.x<=x1+2&&c.y<=y1+2)drawWalls(x,c);
   for(const c of G.C)if(c.x>=x0-1&&c.y>=y0-1&&c.x<=x1+1&&c.y<=y1+2)drawCity(x,c);x.restore()}
  return c}
 function drawAnim(vx0,vy0,vx1,vy1){const N=CK.n,S=N*TS,now=performance.now(),fr=(now/240|0)%4,t0=now;
@@ -1828,7 +1831,10 @@ function morphKids(a,b){let ai=0;// casa os filhos pela "identidade" (ação do 
   for(let j=ai;j<kids.length&&j<ai+16;j++)if(mkey(kids[j])==kb){m=kids[j];break}
   if(m){if(m!==kids[ai])a.insertBefore(m,kids[ai]);morph(m,nb)}else a.insertBefore(nb,kids[ai]||null);ai++}
  while(a.childNodes.length>ai)a.lastChild.remove()}
-function renderPanel(force){if(!UI.tab||G.phase!='play')return;const pb=$('#pb'),key=UI.tab+':'+(UI.tab=='cidade'?UI.city:UI.tab=='exercito'?UI.army:''),html=emo2ic(fontify(P[UI.tab]()));
+/* botão de construção automática da cidade (no cabeçalho da janela); some se o reino todo está no automático */
+function cityAutoBtn(){const b=$('#pauto');if(!b)return;const c=UI.tab=='cidade'&&G.C.find(x=>x.id==UI.city),k=myK(),show=!!(c&&c.k==NET.me&&k&&!k.auto);b.hidden=!show;if(!show)return;
+ const on=!!c.auto,ck=c.id+':'+on;if(b._k===ck)return;b._k=ck;b.classList.toggle('on',on);b.title=on?'Construção automática ligada nesta cidade':'Ligar construção automática nesta cidade';b.dataset.c=JSON.stringify({a:'cauto',city:c.id,v:on?0:1});b.innerHTML=icon('icones/automatico_16x16',18)}
+function renderPanel(force){if(!UI.tab||G.phase!='play')return;cityAutoBtn();const pb=$('#pb'),key=UI.tab+':'+(UI.tab=='cidade'?UI.city:UI.tab=='exercito'?UI.army:''),html=emo2ic(fontify(P[UI.tab]()));
  if(key!=UI.pk){UI.pk=key;UI.ph2=html;pb.innerHTML=html;pb.scrollTop=0;renderTabs();return}// aba nova: começa do topo
  if(html===UI.ph2)return;UI.ph2=html;const st=pb.scrollTop,t=document.createElement('div');t.innerHTML=html;morphKids(pb,t);if(pb.scrollTop!=st)pb.scrollTop=st}
 function renderTabs(){if(!G)return;const n=G.offers.filter(f=>f.t==NET.me).length,h=TABS.map(([t,i,l])=>`<button data-nav="${t}:" class="${UI.tab==t?'on':''}">${icon('icones/aba_'+TI[t]+'_24x24',22)}<span>${l}</span>${t=='mundo'&&n?`<em>${n}</em>`:''}</button>`).join(''),el=$('#tabs');if(el._h!==h){el._h=h;const t=document.createElement('div');t.innerHTML=h;morphKids(el,t)}}
