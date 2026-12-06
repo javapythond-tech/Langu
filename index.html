@@ -191,7 +191,9 @@ arqueiro:{n:'Arqueiro',a:4,df:1.5,hp:8,sp:1,sg:.2,c:{ouro:10,madeira:4},eq:{arma
 cavalaria:{n:'Cavalaria',a:5,df:3,hp:14,sp:1.7,sg:.2,c:{ouro:22,comida:10},eq:{armas:1,armaduras:1},t:14,p:1,up:.06,rq:'cavalaria'},
 balestra:{n:'Balestreiro',a:6,df:2,hp:9,sp:.9,sg:.3,c:{ouro:16,ferro:1},eq:{armaduras:1},t:12,p:1,up:.05,rq:'balestra'},
 catapulta:{n:'Catapulta',a:2,df:1,hp:15,sp:.5,sg:5,c:{ouro:30,madeira:30,pedra:10},t:20,p:3,up:.1,rq:'catapulta'},
-canhao:{n:'Canhão',a:9,df:1,hp:15,sp:.5,sg:10,c:{ouro:60,ferro:15},t:25,p:3,up:.15,rq:'canhao'}};
+canhao:{n:'Canhão',a:9,df:1,hp:15,sp:.5,sg:10,c:{ouro:60,ferro:55},t:25,p:3,up:.15,rq:'canhao'}};
+/* v0.49: tropas militares (menos o canhão) custam 3× */
+for(const u in UN)if(!UN[u].civ&&u!='canhao')for(const r in UN[u].c)UN[u].c[r]*=3;
 
 // Classes de tropa e formações (m = multiplicadores de força por classe; sp = velocidade)
 const CLS={colono:'civ',espadachim:'inf',arqueiro:'rng',balestra:'rng',cavalaria:'cav',catapulta:'sie',canhao:'sie'};
@@ -992,6 +994,7 @@ function torHit(c){const k=G.K[c.k],L=[];for(const b in c.b)for(let i=0;i<c.b[b]
 // pr produção · bd velocidade de obra · tr tempo de treino · at força do exército · trd lucro de comércio · dip aceitação dos bots · ex intervalo da expansão
 const KCD=720;
 const KINGS={
+ neutro:{n:'Neutro',i:'👑',pr:1,bd:1,tr:1,at:1,trd:1,dip:0,ex:1,d:'Sem bônus nem penalidades'},
  diplomatico:{n:'Diplomático',i:'🤝',pr:1,bd:1,tr:1,at:.95,trd:1.05,dip:.2,ex:1,d:'Bots aceitam mais propostas (+20%) · comércio +5% · exército −5%'},
  hostil:{n:'Hostil',i:'⚔',pr:1,bd:1,tr:.9,at:1.1,trd:.9,dip:-.2,ex:1,d:'Exército +10% · treino 10% mais rápido · bots aceitam menos propostas (−20%) · comércio −10%'},
  expansionista:{n:'Expansionista',i:'🏘',pr:.95,bd:1.1,tr:1,at:1,trd:1,dip:0,ex:.85,d:'Obras 10% mais rápidas · colonos automáticos 15% mais cedo · produção −5%'},
@@ -999,8 +1002,8 @@ const KINGS={
  mercador:{n:'Mercador',i:'💰',pr:1,bd:.95,tr:1,at:.95,trd:1.2,dip:0,ex:1,d:'Comércio +20% · obras 5% mais lentas · exército −5%'}};
 const K0={pr:1,bd:1,tr:1,at:1,trd:1,dip:0,ex:1};
 const KT=k=>(k&&KINGS[k.king])||K0;
-const kingLeft=k=>k.king?Math.max(0,(k.kd||0)+KCD-G.day):0;
-function kingCmd(kid,c){if(c.a!='king')return false;const k=G.K[kid];if(!KINGS[c.t]||c.t==k.king)return true;
+const kingLeft=k=>k.king&&k.kd!=null?Math.max(0,(k.kd||0)+KCD-G.day):0;
+function kingCmd(kid,c){if(c.a!='king')return false;const k=G.K[kid];if(!KINGS[c.t]||c.t==(k.king||'neutro'))return true;
  const l=kingLeft(k);if(l>0){msg(kid,`O rei só pode mudar de característica daqui a ${l} dias`);return true}
  k.king=c.t;k.kd=G.day;log(`👑 O rei de ${k.name} agora é ${KINGS[c.t].n.toLowerCase()}`);return true}
 // bots: escolhem um rei ao acaso na primeira vez
@@ -1796,9 +1799,9 @@ function initUI(){
  $('#zin').onclick=()=>zoomAt(innerWidth/2,innerHeight/2,cam.z*1.3);$('#zout').onclick=()=>zoomAt(innerWidth/2,innerHeight/2,cam.z/1.3)}
 
 // aba Rei: característica do governante (troca a cada 2 anos)
-function reiSec(k){const cur=KINGS[k.king],l=kingLeft(k);
- return`<h4>${icon('icones/coroa_16x16',16)} Característica do rei</h4><p>${cur?`Atual: <b>${cur.i} ${cur.n}</b>`:'Nenhuma escolhida.'}${l>0?` <small>· pode mudar em ${l} dias</small>`:cur?' <small>· pode mudar agora</small>':''}</p>`+
- Object.entries(KINGS).map(([t,K])=>`<div class=card><b>${K.i} ${K.n}</b>${k.king==t?' <small class=up>(atual)</small>':''}<br><small>${K.d}</small><br>${k.king==t?'':BT('Escolher',{a:'king',t},l>0,'sm')}</div>`).join('')+
+function reiSec(k){const kk=k.king||'neutro',cur=KINGS[kk],l=kingLeft(k);
+ return`<h4>${icon('icones/coroa_16x16',16)} Característica do rei</h4><p>${cur?`Atual: <b>${cur.i} ${cur.n}</b>`:'Nenhuma escolhida.'}${l>0?` <small>· pode mudar em ${l} dias</small>`:' <small>· pode mudar agora</small>'}</p>`+
+ Object.entries(KINGS).map(([t,K])=>`<div class=card><b>${K.i} ${K.n}</b>${kk==t?' <small class=up>(atual)</small>':''}<br><small>${K.d}</small><br>${kk==t?'':BT('Escolher',{a:'king',t},l>0,'sm')}</div>`).join('')+
  `<p><small>Depois de escolher, só dá para trocar após 2 anos.</small></p>`}
 
 /* TURN (ExpressTURN) para quem está atrás de CGNAT/NAT restritivo. host vazio = só STUN. */
