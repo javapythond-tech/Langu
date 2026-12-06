@@ -102,7 +102,7 @@ table{width:100%;border-collapse:collapse}td{padding:3px 4px;border-bottom:1px s
  <div class="box" id="scrSom" hidden><h2>Configurações</h2><h4>Qualidade gráfica</h4><div class="row" id="qPick" style="justify-content:center"></div><small id="qDesc"></small><h4>Interface</h4><label style="justify-content:center">Tamanho da interface <select id="cHz"><option value="1">Normal</option><option value="1.25">+25%</option><option value="1.5">+50%</option><option value="1.75">+75%</option></select></label><h4>Desempenho</h4><label style="justify-content:center"><input type="checkbox" id="cFps"> Mostrar FPS durante o jogo</label><label style="justify-content:center"><input type="checkbox" id="c60"> Ativar 60 FPS (mais fluido, pesa mais no celular)</label><h4>Som</h4><div id="volMenu" style="display:flex;flex-direction:column;align-items:center;gap:4px;margin:8px 0"></div><button class="pap" data-scr="Main" data-ic="voltar">Voltar</button></div>
  <div class="box" id="scrSolo" hidden><h2>Jogo solo</h2><small>Você contra bots simples — ótimo para testar. Os bots usam as bandeiras restantes.</small>
   <label>Reinos (você + bots) <select id="mN"><option value="1">1 (sem bots)</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
-  <label>Mapa <select id="mSize"><option value="72x48">Pequeno</option><option value="96x64" selected>Médio</option><option value="128x84">Grande</option><option value="180x120">Extra grande</option><option value="222x146">Titânico</option></select></label><label>Tipo de mapa <select id="mType"><option value="0">Continente</option><option value="1">Ilhas e continentes</option><option value="2">Ilhas</option></select></label><label><input type="checkbox" id="mUfo"> 🛸 OVNI (evento)</label>
+  <label>Mapa <select id="mSize"><option value="72x48">Pequeno</option><option value="96x64" selected>Médio</option><option value="128x84">Grande</option><option value="180x120">Extra grande</option><option value="222x146">Titânico</option></select></label><label>Tipo de mapa <select id="mType"><option value="0">Continente</option><option value="1">Ilhas e continentes</option><option value="2">Ilhas</option></select></label>
   <button class="big" id="bSolo" data-ic="continuar">Começar</button><button class="pap" data-scr="Main" data-ic="voltar">Voltar</button></div>
  <div class="box" id="scrMulti" hidden><h2>Multiplayer</h2>
   <div id="mpChoose" style="display:contents">
@@ -508,7 +508,7 @@ function power(k){let p=0;for(const a of G.A)if(a.k==k)for(const u in a.u)p+=a.u
 // players: [{name,flag,cap,ai}]
 function newGame(o){
  for(const q in SHIPC)delete SHIPC[q]; MAP=genMap(o.seed,o.W,o.H,o.mt||0);const n=o.players.length;
- G={seed:o.seed,W:o.W,H:o.H,mt:o.mt||0,ufoOn:o.ufo?1:0,ufo:[],ufx:[],day:0,phase:'place',K:[],C:[],A:[],rel:[],emb:[],ea:[],fb:[],mg:[],tor:[],trl:[],wd:{},pna:{},offers:[],log:[],roads:[],P:[],rv:0,ov:0,nid:1,ni:(o.seed%CN.length),mi:0,over:null};
+ G={seed:o.seed,W:o.W,H:o.H,mt:o.mt||0,ufoOn:1,ufo:[],ufx:[],day:0,phase:'place',K:[],C:[],A:[],rel:[],emb:[],ea:[],fb:[],mg:[],tor:[],trl:[],wd:{},pna:{},offers:[],log:[],roads:[],P:[],rv:0,ov:0,nid:1,ni:(o.seed%CN.length),mi:0,over:null};
  o.players.forEach((p,i)=>{
   G.K.push({id:i,name:clean(p.name,22)||'Reino '+(i+1),flag:normFlag(p.flag),col:flagCol(normFlag(p.flag)),ai:!!p.ai,alive:1,cap:clean(p.cap,18)||CN[G.ni++%CN.length],pos:null,
    st:{ouro:200,comida:150,madeira:150,pedra:80,ferro:30,armas:20,armaduras:20},inc:{},tr:{},pop:0,tax:.3,imp:.1,ex:{},pol:{agr:50,ind:50,com:50,mil:50},auto:p.ai?1:0,exp:p.ai?1:0,lastExp:0,tech:{},res:null,msgs:[]});
@@ -1996,17 +1996,16 @@ function hostLoop(){setInterval(()=>{
 function leaveMulti(){if(NET.peer)NET.peer.destroy();Object.assign(NET,{mode:'solo',peer:null,conns:[],host:null,lobby:[]});$('#lobby').hidden=true;$('#mpChoose').hidden=false;screen('Main')}
 const plist=l=>`<div style="text-align:left">${l.map((p,i)=>`<div>${flagImg(p.flag,18)} <b>${p.name}</b> <small>· capital ${p.cap}</small>${i?'':' 👑'}</div>`).join('')}</div>`;
 const pub=()=>NET.lobby.map(({name,cap,flag})=>({name,cap,flag}));
-function hostLobby(){const uv=$('#hUfo')?.checked,v=$('#hSize')?.value,nv=$('#hN')?.value,tv=$('#hType')?.value;
+function hostLobby(){v=$('#hSize')?.value,nv=$('#hN')?.value,tv=$('#hType')?.value;
  $('#lobby').innerHTML=`<small>Código da sala — passe para os amigos:</small><div class=plate>${NET.code}</div>
  <b>Jogadores (${NET.lobby.length}/6)</b>${plist(pub())}
  <label>Bots extras <select id=hN>${[0,1,2,3,4,5].filter(n=>n+NET.lobby.length<=6).map(n=>`<option value=${n} ${n==(+nv||0)?'selected':''}>${n?n:'Nenhum'}</option>`).join('')}</select></label>
  <small>A partida tem só os jogadores da sala — bots apenas se você escolher acima.</small>
  <label>Tipo de mapa <select id=hType><option value="0">Continente</option><option value="1">Ilhas e continentes</option><option value="2">Ilhas</option></select></label>
  <label>Mapa <select id=hSize><option value="72x48">Pequeno</option><option value="96x64" selected>Médio</option><option value="128x84">Grande</option><option value="180x120">Extra grande</option><option value="222x146">Titânico</option></select></label>
- <label><input type=checkbox id=hUfo> 🛸 OVNI (evento)</label>
- <button class=big id=bStart>${icon('icones/continuar_16x16',18)} Iniciar partida</button>`;if(v)$('#hSize').value=v;if(uv)$('#hUfo').checked=true;if(tv)$('#hType').value=tv;
+ <button class=big id=bStart>${icon('icones/continuar_16x16',18)} Iniciar partida</button>`;if(v)$('#hSize').value=v;if(tv)$('#hType').value=tv;
  $('#bStart').onclick=()=>{const n=NET.lobby.length+(+$('#hN').value||0),[W,H]=$('#hSize').value.split('x').map(Number);// jogadores da sala + bots escolhidos (nunca completa sozinho)
-  const g=startGame(pub(),n,W,H,+$('#hType').value,$('#hUfo').checked?1:0);NET.conns.forEach((c,i)=>{c.kid=i+1;c.send(enc({t:'start',...g,me:i+1}))})}}
+  const g=startGame(pub(),n,W,H,+$('#hType').value);NET.conns.forEach((c,i)=>{c.kid=i+1;c.send(enc({t:'start',...g,me:i+1}))})}}
 function hostRoom(tries=0){if(noPeer())return;
  NET.code=Array.from({length:4},()=>'ABCDEFGHJKLMNPRSTUVWXYZ'[Math.random()*23|0]).join('');
  NET.mode='host';NET.lobby=[mySetup()];mmsg('Criando sala...');$('#mpChoose').hidden=true;
@@ -2054,7 +2053,7 @@ window.addEventListener('load',()=>loadGfx(()=>{for(const r of RES)RI[r]=icon(`i
   if(d.fl!=null)NET.flag=+d.fl;else if(d.fmode!=null)NET.flag=d.fmode=='1'?{...cur}:0;else if(d.fp!=null)NET.flag={...cur,p:+d.fp};else if(d.fs!=null)NET.flag={...cur,s:+d.fs};
   else if(d.fc){const[k,v]=d.fc.split(':');NET.flag={...cur,['c'+k]:+v}}renderFlags()});
  document.querySelectorAll('[data-scr]').forEach(b=>b.onclick=()=>screen(b.dataset.scr));
- $('#bSolo').onclick=()=>{NET.mode='solo';const[W,H]=$('#mSize').value.split('x').map(Number);startGame([mySetup()],+$('#mN').value,W,H,+$('#mType').value,$('#mUfo').checked?1:0)};
+ $('#bSolo').onclick=()=>{NET.mode='solo';const[W,H]=$('#mSize').value.split('x').map(Number);startGame([mySetup()],+$('#mN').value,W,H,+$('#mType').value)};
  $('#bHost').onclick=()=>hostRoom();$('#bJoin').onclick=joinRoom;$('#bBackM').onclick=leaveMulti;
  $('#bFull').onclick=()=>{const d=document.documentElement;(d.requestFullscreen||d.webkitRequestFullscreen||(()=>{})).call(d)};
  $('#mCode').addEventListener('keydown',e=>{if(e.key=='Enter')joinRoom()})}));
