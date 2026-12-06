@@ -490,7 +490,7 @@ function newGame(o){
  G={seed:o.seed,W:o.W,H:o.H,mt:o.mt||0,day:0,phase:'place',K:[],C:[],A:[],rel:[],emb:[],ea:[],fb:[],mg:[],tor:[],trl:[],wd:{},pna:{},offers:[],log:[],roads:[],P:[],rv:0,ov:0,nid:1,ni:(o.seed%CN.length),mi:0,over:null};
  o.players.forEach((p,i)=>{
   G.K.push({id:i,name:clean(p.name,22)||'Reino '+(i+1),flag:normFlag(p.flag),col:flagCol(normFlag(p.flag)),ai:!!p.ai,alive:1,cap:clean(p.cap,18)||CN[G.ni++%CN.length],pos:null,
-   st:{ouro:200,comida:150,madeira:150,pedra:80,ferro:30,armas:20,armaduras:20},inc:{},tr:{},pop:0,tax:.3,imp:.1,ex:{},pol:{agr:50,ind:50,com:50,mil:50},auto:p.ai?1:0,exp:1,lastExp:0,tech:{},res:null,msgs:[]});
+   st:{ouro:200,comida:150,madeira:150,pedra:80,ferro:30,armas:20,armaduras:20},inc:{},tr:{},pop:0,tax:.3,imp:.1,ex:{},pol:{agr:50,ind:50,com:50,mil:50},auto:p.ai?1:0,exp:p.ai?1:0,lastExp:0,tech:{},res:null,msgs:[]});
   G.rel.push(Array(n).fill(0));G.emb.push(Array(n).fill(0));G.ea.push(Array(n).fill(0));G.fb.push(Array(n).fill(0));G.mg.push(Array(n).fill(0));(G.mgt=G.mgt||[]).push(Array(n).fill(0))});
  initDerived();computeOwner();log('📜 Cada reino deve escolher onde fundar sua capital.')}
 function initDerived(){ROAD=new Uint8Array(G.W*G.H);for(const i of G.roads)ROAD[i]=1}
@@ -783,7 +783,7 @@ function applyCmd(kid,c){const k=G.K[kid];if(!k||!k.alive||G.over)return;const s
   else if(G.rel[f.f][kid]==0){G.rel[f.f][kid]=G.rel[kid][f.f]=2;log(`🤝 ${A.name} e ${k.name} formaram uma aliança`)}break}}}
 
 // ---- expansão autônoma (estilo WorldBox): cidades cheias mandam colonos fundar vilas ----
-function autoExpand(k){if(!k.exp||k.sus!=null||k.starve||(k.inc.comida||0)<0||G.day-k.lastExp<240||armiesOf(k.id).some(a=>a.auto))return;
+function autoExpand(k){if(!k.exp||k.sus!=null||k.starve||(k.inc.comida||0)<0||G.day-k.lastExp<(k.ai?300:240)||armiesOf(k.id).some(a=>a.auto))return;
  const cs=citiesOf(k.id);if(cs.length>=15)return;const c=cs.filter(c=>c.pop>=60&&c.pop>=c.hous*.85).sort((a,b)=>b.pop-a.pop)[0];if(!c)return;
  const s=findSite(k.id);if(!s)return;const p=astar(c.x,c.y,s[0],s[1],mc(k.id));if(!p)return;
  c.pop-=8;const fc=Math.min(30,k.st.comida);k.st.comida-=fc;L(k,'comida','Colonos',-fc);k.lastExp=G.day;const a=newArmy(k.id,c.x,c.y,{colono:1});a.auto=1;a.tg=s;a.path=p;
@@ -800,6 +800,8 @@ function findSite(id){const cs=citiesOf(id);let best=null,bs=-1e9;
  for(let s=0;s<250;s++){const c=cs[Math.random()*cs.length|0],x=c.x+(Math.random()*R*2-R|0),y=c.y+(Math.random()*R*2-R|0);
   if(canSettle(id,x,y))continue;const d=Math.hypot(x-c.x,y-c.y);if(d<5)continue;const f=calcFx(x,y),sc=f.f*2+f.w+f.s+f.i+f.wa*.5-d*.08;if(sc>bs){bs=sc;best=[x,y]}}
  return best}
+/* v0.47: bots mais lentos — intervalo entre obras por cidade e fator do tamanho do exército desejado */
+const BOTB=8,BOTA=.7;
 function aiTurn(k){const id=k.id,st=k.st,cs=citiesOf(id);if(!cs.length)return;k.auto=1;if(k.imp==null||G.day%120==k.id)k.imp=[.05,.1,.15,.2][Math.random()*4|0];k.ex=k.ex||{};for(const o of G.K)if(o.id!=id&&G.rel[id][o.id]==2)k.ex[o.id]=1;
  if(!k.res){const o=Object.keys(TECH).filter(t=>canRes(k,t)&&afford(st,TECH[t].c)&&st.ouro-(TECH[t].c.ouro||0)>40);if(o.length)applyCmd(id,{a:'research',t:o[Math.random()*o.length|0]})}
  const pw=power(id);
@@ -812,7 +814,7 @@ function aiTurn(k){const id=k.id,st=k.st,cs=citiesOf(id);if(!cs.length)return;k.
   if(G.ea){if(G.ea[o.id][id]&&!G.ea[id][o.id])applyCmd(id,{a:'embargoA',to:o.id,v:1});else if(!G.ea[o.id][id]&&G.ea[id][o.id]&&Math.random()<.15)applyCmd(id,{a:'embargoA',to:o.id,v:0})}}
  if(k.starve&&power(id)/2.4>k.pop*.25){const a=armiesOf(id).filter(a=>!isCiv(a)).sort((p,q)=>size(p)-size(q))[0];if(a)applyCmd(id,{a:'disband',army:a.id})}
  
- if(pw/2.4<8+k.pop*.1+st.ouro/150&&st.ouro>50)if(cs.reduce((t,c)=>t+Object.values(c.rs||{}).reduce((a,b)=>a+b,0),0)<6){const qc=cs.filter(c=>c.b.quartel&&(c.tq||[]).length<3),c=qc[Math.random()*qc.length|0];if(c){const N=st.ouro>600?[10,5,3,1]:st.ouro>200?[5,3,1]:[3,1],ok=n=>Object.keys(UN).filter(u=>!UN[u].civ&&(!UN[u].rq||k.tech[UN[u].rq])&&afford(st,UN[u].c,n)&&Object.entries(UN[u].eq||{}).every(([r,v])=>(st[r]||0)>=v*n)),n=N.find(n=>ok(n).length)||1,o=ok(n);/* maior lote que dá para pagar */
+ if(pw/2.4<(8+k.pop*.1+st.ouro/150)*BOTA&&st.ouro>50)if(cs.reduce((t,c)=>t+Object.values(c.rs||{}).reduce((a,b)=>a+b,0),0)<6){const qc=cs.filter(c=>c.b.quartel&&(c.tq||[]).length<3),c=qc[Math.random()*qc.length|0];if(c){const N=st.ouro>600?[10,5,3,1]:st.ouro>200?[5,3,1]:[3,1],ok=n=>Object.keys(UN).filter(u=>!UN[u].civ&&(!UN[u].rq||k.tech[UN[u].rq])&&afford(st,UN[u].c,n)&&Object.entries(UN[u].eq||{}).every(([r,v])=>(st[r]||0)>=v*n)),n=N.find(n=>ok(n).length)||1,o=ok(n);/* maior lote que dá para pagar */
   if(o.length)applyCmd(id,{a:'recruit',city:c.id,u:o[Math.max(0,o.length-1-(Math.random()*3|0))],n})}}
  let en=G.K.filter(o=>o.alive&&atWar(id,o.id));
  {const th=G.K.filter(o=>o.alive&&o.id!=id&&G.rel[id][o.id]==0&&!pnaOn(id,o.id)&&power(o.id)>pw*1.3&&!G.offers.some(f=>f.f==id&&f.t==o.id)).sort((a,b)=>power(b.id)-power(a.id))[0];if(th&&Math.random()<.06)applyCmd(id,{a:'offer',to:th.id,ty:'pna'})}
@@ -835,7 +837,7 @@ function aiTurn(k){const id=k.id,st=k.st,cs=citiesOf(id);if(!cs.length)return;k.
 function tick(){if(G.over||G.phase!='play')return;G.day++;const b0=G.K.map(k=>({...k.st}));
  for(const k of G.K)if(k.alive)econ(k);
  feudoTick();trade();migrate();aiBorders();for(const k of G.K)for(const r of RES)k.inc[r]=k.st[r]-b0[k.id][r];
- if(G.day%3==0)for(const k of G.K)if(k.alive&&k.auto)for(const c of citiesOf(k.id))if(!c.q.length&&(k.ai||G.day-(c.ab||-99)>=18)){// jogadores: no máximo 1 obra automática a cada 18 dias por cidade (v0.46)
+ if(G.day%3==0)for(const k of G.K)if(k.alive&&k.auto)for(const c of citiesOf(k.id))if(!c.q.length&&G.day-(c.ab||-99)>=(k.ai?BOTB:18)){// jogadores: 1 obra automática a cada 18 dias por cidade; bots a cada BOTB dias (v0.47)
   const b=chooseBuild(k,c);if(b)c.ab=G.day;if(b&&!(b=='fazenda'&&(k.inc.comida||0)<0)&&k.st.madeira-(BLD[b].c.madeira||0)<(k._upk??=citiesOf(k.id).reduce((t,x)=>t+upkeepNeed(x).madeira,0))*.6)continue;/* bot guarda madeira para a manutenção */if(b){spend(k,BLD[b].c,1,'Construções');c.q.push({b,l:BLD[b].d,auto:1})}}
  for(const k of G.K)if(k.alive&&G.day%10==k.id%10)autoExpand(k);
  settlers();armyStep();sieges();torTick();
