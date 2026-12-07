@@ -1629,7 +1629,7 @@ function drawUfo(vx0,vy0,vx1,vy1){if(!G.ufx||(!(G.ufo||[]).length&&!G.ufx.length
   if(SNDS.has('mundo/ovni'))mapSfx('mundo/ovni',X,Y,.6,3400)}}
 
 // neve caindo sobre as áreas nevadas (v0.51): um sprite de 64×64 por bloco de 4×4 casas com neve no meio
-function drawSnow(vx0,vy0,vx1,vy1){const im=IM['efeitos/neve_caindo_64x64_4f'];if(!MAP.sn||!im||!im.width)return;const f=(performance.now()/220|0)%4;CX.globalAlpha=.85;
+function drawSnow(vx0,vy0,vx1,vy1){const im=IM['efeitos/neve_caindo_64x64_4f'];if(Q.lvl<2||!MAP.sn||!im||!im.width)return;const f=(performance.now()/220|0)%4;CX.globalAlpha=.85;
  for(let by=Math.floor(vy0/4);by<=Math.ceil(vy1/4);by++)for(let bx=Math.floor(vx0/4);bx<=Math.ceil(vx1/4);bx++){const x=bx*4+2,y=by*4+2;if(x<0||y<0||x>=G.W||y>=G.H||!MAP.sn[y*G.W+x])continue;
   CX.drawImage(im,f*64,0,64,64,bx*64,by*64,64,64)}
  CX.globalAlpha=1}
