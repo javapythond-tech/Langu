@@ -807,7 +807,7 @@ function applyCmd(kid,c){const k=G.K[kid];if(!k||!k.alive||G.over)return;const s
   else if(G.rel[f.f][kid]==0){G.rel[f.f][kid]=G.rel[kid][f.f]=2;log(`🤝 ${A.name} e ${k.name} formaram uma aliança`)}break}}}
 
 // ---- expansão autônoma (estilo WorldBox): cidades cheias mandam colonos fundar vilas ----
-function autoExpand(k){if(!k.exp||k.sus!=null||k.starve||(k.inc.comida||0)<0||G.day-k.lastExp<(k.ai?300:240)*KT(k).ex||armiesOf(k.id).some(a=>a.auto))return;
+function autoExpand(k){if(!k.exp||k.sus!=null||k.starve||(k.inc.comida||0)<0||G.day-k.lastExp<(k.ai?BOTEXP:240)*KT(k).ex||armiesOf(k.id).some(a=>a.auto))return;
  const cs=citiesOf(k.id);if(cs.length>=15)return;const c=cs.filter(c=>c.pop>=60&&c.pop>=c.hous*.85).sort((a,b)=>b.pop-a.pop)[0];if(!c)return;
  const s=findSite(k.id);if(!s)return;const p=astar(c.x,c.y,s[0],s[1],mc(k.id));if(!p)return;
  c.pop-=8;const fc=Math.min(30,k.st.comida);k.st.comida-=fc;L(k,'comida','Colonos',-fc);k.lastExp=G.day;const a=newArmy(k.id,c.x,c.y,{colono:1});a.auto=1;a.tg=s;a.path=p;
@@ -825,7 +825,7 @@ function findSite(id){const cs=citiesOf(id);let best=null,bs=-1e9;
   if(canSettle(id,x,y))continue;const d=Math.hypot(x-c.x,y-c.y);if(d<5)continue;const f=calcFx(x,y),sc=f.f*2+f.w+f.s+f.i+f.wa*.5-d*.08;if(sc>bs){bs=sc;best=[x,y]}}
  return best}
 /* v0.47: bots mais lentos — intervalo entre obras por cidade e fator do tamanho do exército desejado */
-const BOTB=8,BOTA=.7;
+const BOTB=8,BOTA=.7,BOTEXP=140;/* v0.54.3: bots colonizam a cada 140 dias (antes 300) */
 function aiTurn(k){const id=k.id,st=k.st,cs=citiesOf(id);if(!cs.length)return;aiKing(k);k.auto=1;if(k.imp==null||G.day%120==k.id)k.imp=[.05,.1,.15,.2][Math.random()*4|0];k.ex=k.ex||{};for(const o of G.K)if(o.id!=id&&G.rel[id][o.id]==2)k.ex[o.id]=1;
  if(!k.res){const o=Object.keys(TECH).filter(t=>canRes(k,t)&&afford(st,TECH[t].c)&&st.ouro-(TECH[t].c.ouro||0)>40);if(o.length)applyCmd(id,{a:'research',t:o[Math.random()*o.length|0]})}
  const pw=power(id);
